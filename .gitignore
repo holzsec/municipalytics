@@ -1,0 +1,29 @@
+# Local working data 
+/input/*
+/outputs/
+.venv/
+__pycache__/
+
+# Local only
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials*
+secrets*
+
+# Third-party binaries and downloaded databases used by the DNS resolver
+dns/zdns
+*.mmdb
+*.mmdb.tmp
+dns/latest.as-org2info.txt.gz
+
+# Local monthly archive of the IPinfo Lite and CAIDA databases (never commit)
+/archive/
+
+# Only the published monthly snapshots are committed under data/
+/data/*
+!/data/municipalytics-*.psv.gz
+!/data/municipalytics-*.jsonl.gz
+

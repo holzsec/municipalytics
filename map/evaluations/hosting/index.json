@@ -1,0 +1,446 @@
+{
+  "id": "hosting",
+  "label": "Hosting",
+  "icon": "🌐",
+  "order": 1,
+  "description": "Physical and organizational hosting location for municipal web, mail and DNS infrastructure",
+  "muniDataPath": "munis_nuts3",
+  "levels": [
+    "country",
+    "nuts2",
+    "nuts3",
+    "municipality"
+  ],
+  "variantGroups": [
+    {
+      "id": "view",
+      "showAtLevels": [
+        "world",
+        "country"
+      ],
+      "options": [
+        {
+          "id": "eu",
+          "label": "EU/EEA"
+        },
+        {
+          "id": "incountry",
+          "label": "Domestic"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "options": [
+        {
+          "id": "web",
+          "label": "Web"
+        },
+        {
+          "id": "mail",
+          "label": "Mail"
+        },
+        {
+          "id": "dns",
+          "label": "DNS"
+        }
+      ]
+    },
+    {
+      "id": "protocol",
+      "showWhen": {
+        "source": "mail"
+      },
+      "options": [
+        {
+          "id": "any",
+          "label": "Any"
+        },
+        {
+          "id": "mx",
+          "label": "In"
+        },
+        {
+          "id": "spf",
+          "label": "Out"
+        }
+      ]
+    },
+    {
+      "id": "metric",
+      "options": [
+        {
+          "id": "loc",
+          "label": "Physical"
+        },
+        {
+          "id": "org",
+          "label": "Operator"
+        }
+      ]
+    }
+  ],
+  "variants": {
+    "eu_web_loc": {
+      "choropleth": {
+        "valueField": "web_loc_pct_eu",
+        "label": "{web_loc_pct_eu}% in EU/EEA ({web_loc_positive} of {web_loc_total})"
+      },
+      "municipality": {
+        "valueField": "web_loc",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "Hosted in",
+            "field": "web_hosted"
+          },
+          {
+            "label": "Hosted by",
+            "field": "web_asn"
+          }
+        ]
+      }
+    },
+    "eu_web_org": {
+      "choropleth": {
+        "valueField": "web_org_pct_eu",
+        "label": "{web_org_pct_eu}% EU/EEA operated ({web_org_positive} of {web_org_total})"
+      },
+      "municipality": {
+        "valueField": "web_org",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "Operated by",
+            "field": "web_asn"
+          },
+          {
+            "label": "Org country",
+            "field": "web_operated"
+          }
+        ]
+      }
+    },
+    "eu_dns_loc": {
+      "choropleth": {
+        "valueField": "dns_loc_pct_eu",
+        "label": "{dns_loc_pct_eu}% in EU/EEA ({dns_loc_positive} of {dns_loc_total})"
+      },
+      "municipality": {
+        "valueField": "dns_loc",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "NS host",
+            "field": "ns_host"
+          },
+          {
+            "label": "Provider",
+            "field": "dns_provider"
+          }
+        ]
+      }
+    },
+    "eu_dns_org": {
+      "choropleth": {
+        "valueField": "dns_org_pct_eu",
+        "label": "{dns_org_pct_eu}% EU/EEA operated ({dns_org_positive} of {dns_org_total})"
+      },
+      "municipality": {
+        "valueField": "dns_org",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "NS host",
+            "field": "ns_host"
+          },
+          {
+            "label": "Provider",
+            "field": "dns_provider"
+          }
+        ]
+      }
+    },
+    "eu_mail_any_loc": {
+      "choropleth": {
+        "valueField": "mail_any_loc_pct_eu",
+        "label": "{mail_any_loc_pct_eu}% in EU/EEA ({mail_any_loc_positive} of {mail_any_loc_total})"
+      },
+      "municipality": {
+        "valueField": "mail_any_loc",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "MX host",
+            "field": "mx_host"
+          },
+          {
+            "label": "Trusted senders",
+            "field": "mail_asn"
+          },
+          {
+            "label": "SPF includes",
+            "field": "spf_includes"
+          },
+          {
+            "label": "SPF policy",
+            "field": "spf_qualifier"
+          }
+        ]
+      }
+    },
+    "eu_mail_any_org": {
+      "choropleth": {
+        "valueField": "mail_any_org_pct_eu",
+        "label": "{mail_any_org_pct_eu}% EU/EEA operated ({mail_any_org_positive} of {mail_any_org_total})"
+      },
+      "municipality": {
+        "valueField": "mail_any_org",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "MX host",
+            "field": "mx_host"
+          },
+          {
+            "label": "Trusted senders",
+            "field": "mail_asn"
+          },
+          {
+            "label": "SPF includes",
+            "field": "spf_includes"
+          },
+          {
+            "label": "SPF policy",
+            "field": "spf_qualifier"
+          }
+        ]
+      }
+    },
+    "eu_mail_mx_loc": {
+      "choropleth": {
+        "valueField": "mail_mx_loc_pct_eu",
+        "label": "{mail_mx_loc_pct_eu}% in EU/EEA ({mail_mx_loc_positive} of {mail_mx_loc_total})"
+      },
+      "municipality": {
+        "valueField": "mail_mx_loc",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "MX host",
+            "field": "mx_host"
+          },
+          {
+            "label": "Hosted by",
+            "field": "mail_asn"
+          }
+        ]
+      }
+    },
+    "eu_mail_mx_org": {
+      "choropleth": {
+        "valueField": "mail_mx_org_pct_eu",
+        "label": "{mail_mx_org_pct_eu}% EU/EEA operated ({mail_mx_org_positive} of {mail_mx_org_total})"
+      },
+      "municipality": {
+        "valueField": "mail_mx_org",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "MX host",
+            "field": "mx_host"
+          },
+          {
+            "label": "Trusted senders",
+            "field": "mail_asn"
+          }
+        ]
+      }
+    },
+    "eu_mail_spf_loc": {
+      "choropleth": {
+        "valueField": "mail_spf_loc_pct_eu",
+        "label": "{mail_spf_loc_pct_eu}% in EU/EEA ({mail_spf_loc_positive} of {mail_spf_loc_total})"
+      },
+      "municipality": {
+        "valueField": "mail_spf_loc",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "SPF record",
+            "field": "spf_record"
+          },
+          {
+            "label": "SPF policy",
+            "field": "spf_qualifier"
+          },
+          {
+            "label": "Trusted senders",
+            "field": "mail_spf_asn"
+          },
+          {
+            "label": "SPF includes",
+            "field": "spf_includes"
+          },
+          {
+            "label": "Located in",
+            "field": "mail_spf_loc"
+          }
+        ]
+      }
+    },
+    "eu_mail_spf_org": {
+      "choropleth": {
+        "valueField": "mail_spf_org_pct_eu",
+        "label": "{mail_spf_org_pct_eu}% EU/EEA operated ({mail_spf_org_positive} of {mail_spf_org_total})"
+      },
+      "municipality": {
+        "valueField": "mail_spf_org",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "SPF record",
+            "field": "spf_record"
+          },
+          {
+            "label": "SPF policy",
+            "field": "spf_qualifier"
+          },
+          {
+            "label": "Trusted senders",
+            "field": "mail_spf_asn"
+          },
+          {
+            "label": "SPF includes",
+            "field": "spf_includes"
+          },
+          {
+            "label": "Org location",
+            "field": "mail_spf_org"
+          }
+        ]
+      }
+    },
+    "incountry_web_loc": {
+      "choropleth": {
+        "valueField": "web_loc_pct_incountry",
+        "label": "{web_loc_pct_incountry}% hosted in-country ({web_loc_in_country} of {web_loc_total})"
+      }
+    },
+    "incountry_web_org": {
+      "choropleth": {
+        "valueField": "web_org_pct_incountry",
+        "label": "{web_org_pct_incountry}% operated in-country ({web_org_in_country} of {web_org_total})"
+      }
+    },
+    "incountry_dns_loc": {
+      "choropleth": {
+        "valueField": "dns_loc_pct_incountry",
+        "label": "{dns_loc_pct_incountry}% hosted in-country ({dns_loc_in_country} of {dns_loc_total})"
+      }
+    },
+    "incountry_dns_org": {
+      "choropleth": {
+        "valueField": "dns_org_pct_incountry",
+        "label": "{dns_org_pct_incountry}% operated in-country ({dns_org_in_country} of {dns_org_total})"
+      }
+    },
+    "incountry_mail_any_loc": {
+      "choropleth": {
+        "valueField": "mail_any_loc_pct_incountry",
+        "label": "{mail_any_loc_pct_incountry}% hosted in-country ({mail_any_loc_in_country} of {mail_any_loc_total})"
+      }
+    },
+    "incountry_mail_any_org": {
+      "choropleth": {
+        "valueField": "mail_any_org_pct_incountry",
+        "label": "{mail_any_org_pct_incountry}% operated in-country ({mail_any_org_in_country} of {mail_any_org_total})"
+      }
+    },
+    "incountry_mail_mx_loc": {
+      "choropleth": {
+        "valueField": "mail_mx_loc_pct_incountry",
+        "label": "{mail_mx_loc_pct_incountry}% hosted in-country ({mail_mx_loc_in_country} of {mail_mx_loc_total})"
+      }
+    },
+    "incountry_mail_mx_org": {
+      "choropleth": {
+        "valueField": "mail_mx_org_pct_incountry",
+        "label": "{mail_mx_org_pct_incountry}% operated in-country ({mail_mx_org_in_country} of {mail_mx_org_total})"
+      }
+    },
+    "incountry_mail_spf_loc": {
+      "choropleth": {
+        "valueField": "mail_spf_loc_pct_incountry",
+        "label": "{mail_spf_loc_pct_incountry}% hosted in-country ({mail_spf_loc_in_country} of {mail_spf_loc_total})"
+      }
+    },
+    "incountry_mail_spf_org": {
+      "choropleth": {
+        "valueField": "mail_spf_org_pct_incountry",
+        "label": "{mail_spf_org_pct_incountry}% operated in-country ({mail_spf_org_in_country} of {mail_spf_org_total})"
+      }
+    }
+  },
+  "choropleth": {
+    "colorScale": [
+      [
+        0,
+        "#dc2626"
+      ],
+      [
+        50,
+        "#fbbf24"
+      ],
+      [
+        100,
+        "#16a34a"
+      ]
+    ],
+    "noDataColor": "#374151"
+  },
+  "municipality": {
+    "colorMap": {
+      "in_country": "#16a34a",
+      "eu": "#60a5fa",
+      "external": "#dc2626",
+      "null": "#9ca3af"
+    },
+    "colorLabels": {
+      "in_country": "Own country",
+      "eu": "EU / EEA",
+      "external": "Outside EU/EEA",
+      "null": "No data"
+    }
+  }
+}

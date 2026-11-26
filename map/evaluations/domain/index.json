@@ -1,0 +1,60 @@
+{
+  "id": "domain",
+  "label": "Wikidata",
+  "icon": "W",
+  "order": 4,
+  "description": "Municipal website coverage from Wikidata",
+  "levels": [
+    "country",
+    "nuts2",
+    "municipality"
+  ],
+  "muniDataPath": "munis_nuts3",
+  "choropleth": {
+    "valueField": "pct",
+    "label": "{pct}% ({positive} of {total})",
+    "colorScale": [
+      [
+        0,
+        "#b91c1c"
+      ],
+      [
+        40,
+        "#f59e0b"
+      ],
+      [
+        75,
+        "#65a30d"
+      ],
+      [
+        100,
+        "#166534"
+      ]
+    ],
+    "noDataColor": "#cbd5e1"
+  },
+  "municipality": {
+    "valueField": "value",
+    "colorMap": {
+      "true": "#16a34a",
+      "false": "#dc2626",
+      "null": "#94a3b8"
+    },
+    "colorLabels": {
+      "true": "Website in Wikidata",
+      "false": "No website in Wikidata",
+      "null": "No data"
+    },
+    "tooltip": [
+      {
+        "label": "Domain",
+        "field": "domain"
+      },
+      {
+        "label": "Website",
+        "field": "website",
+        "type": "url"
+      }
+    ]
+  }
+}

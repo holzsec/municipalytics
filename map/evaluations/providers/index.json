@@ -1,0 +1,244 @@
+{
+  "id": "providers",
+  "label": "Providers",
+  "icon": "🏢",
+  "order": 3,
+  "_providerMode": true,
+  "description": "ASN / provider breakdown for municipal web, mail and DNS infrastructure",
+  "muniDataPath": "../hosting/munis_nuts3",
+  "levels": [
+    "country",
+    "nuts2",
+    "nuts3",
+    "municipality"
+  ],
+  "variantGroups": [
+    {
+      "id": "view",
+      "options": [
+        {
+          "id": "emd",
+          "label": "Concentration"
+        },
+        {
+          "id": "top5",
+          "label": "Top-5 %"
+        }
+      ]
+    },
+    {
+      "id": "source",
+      "options": [
+        {
+          "id": "web",
+          "label": "Web"
+        },
+        {
+          "id": "mail",
+          "label": "Mail"
+        },
+        {
+          "id": "dns",
+          "label": "DNS"
+        }
+      ]
+    }
+  ],
+  "variants": {
+    "emd_web": {
+      "choropleth": {
+        "valueField": "web_emd_full",
+        "label": "Web concentration (EMD score: {web_emd_full})",
+        "domain": [
+          0,
+          0.8
+        ],
+        "colorScale": [
+          [
+            0,
+            "#16a34a"
+          ],
+          [
+            22.5,
+            "#fbbf24"
+          ],
+          [
+            62.5,
+            "#f97316"
+          ],
+          [
+            100,
+            "#991b1b"
+          ]
+        ]
+      },
+      "municipality": {
+        "valueField": "web_asn"
+      }
+    },
+    "emd_mail": {
+      "choropleth": {
+        "valueField": "mail_emd_full",
+        "label": "Mail concentration (EMD score: {mail_emd_full})",
+        "domain": [
+          0,
+          0.8
+        ],
+        "colorScale": [
+          [
+            0,
+            "#16a34a"
+          ],
+          [
+            22.5,
+            "#fbbf24"
+          ],
+          [
+            62.5,
+            "#f97316"
+          ],
+          [
+            100,
+            "#991b1b"
+          ]
+        ]
+      },
+      "municipality": {
+        "valueField": "mail_asn"
+      }
+    },
+    "emd_dns": {
+      "choropleth": {
+        "valueField": "dns_emd_full",
+        "label": "DNS concentration (EMD score: {dns_emd_full})",
+        "domain": [
+          0,
+          0.8
+        ],
+        "colorScale": [
+          [
+            0,
+            "#16a34a"
+          ],
+          [
+            22.5,
+            "#fbbf24"
+          ],
+          [
+            62.5,
+            "#f97316"
+          ],
+          [
+            100,
+            "#991b1b"
+          ]
+        ]
+      },
+      "municipality": {
+        "valueField": "dns_provider"
+      }
+    },
+    "top5_web": {
+      "choropleth": {
+        "valueField": "web_top5_pct",
+        "label": "{web_top5_pct}% concentrated in top-5 providers ({web_total} municipalities)",
+        "domain": null,
+        "colorScale": [
+          [
+            0,
+            "#16a34a"
+          ],
+          [
+            50,
+            "#fbbf24"
+          ],
+          [
+            100,
+            "#dc2626"
+          ]
+        ]
+      },
+      "municipality": {
+        "valueField": "web_asn"
+      }
+    },
+    "top5_mail": {
+      "choropleth": {
+        "valueField": "mail_top5_pct",
+        "label": "{mail_top5_pct}% concentrated in top-5 providers ({mail_total} municipalities)",
+        "domain": null,
+        "colorScale": [
+          [
+            0,
+            "#16a34a"
+          ],
+          [
+            50,
+            "#fbbf24"
+          ],
+          [
+            100,
+            "#dc2626"
+          ]
+        ]
+      },
+      "municipality": {
+        "valueField": "mail_asn"
+      }
+    },
+    "top5_dns": {
+      "choropleth": {
+        "valueField": "dns_top5_pct",
+        "label": "{dns_top5_pct}% concentrated in top-5 providers ({dns_total} municipalities)",
+        "domain": null,
+        "colorScale": [
+          [
+            0,
+            "#16a34a"
+          ],
+          [
+            50,
+            "#fbbf24"
+          ],
+          [
+            100,
+            "#dc2626"
+          ]
+        ]
+      },
+      "municipality": {
+        "valueField": "dns_provider"
+      }
+    }
+  },
+  "choropleth": {
+    "colorScale": [
+      [
+        0,
+        "#16a34a"
+      ],
+      [
+        12.5,
+        "#fbbf24"
+      ],
+      [
+        22.5,
+        "#f97316"
+      ],
+      [
+        100,
+        "#991b1b"
+      ]
+    ],
+    "domain": [
+      0,
+      0.8
+    ],
+    "noDataColor": "#e2e8f0"
+  },
+  "municipality": {
+    "valueField": "web_asn",
+    "colorMap": {},
+    "colorLabels": {}
+  }
+}

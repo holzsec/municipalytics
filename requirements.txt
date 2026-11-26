@@ -1,0 +1,4 @@
+idna
+ipinfo-db
+requests
+shapely

@@ -1,0 +1,141 @@
+{
+  "id": "ipv6",
+  "label": "IPv6",
+  "icon": "6️⃣",
+  "order": 2,
+  "description": "IPv6 (AAAA record) support for municipal web, mail and DNS infrastructure",
+  "muniDataPath": "munis_nuts3",
+  "levels": [
+    "country",
+    "nuts2",
+    "nuts3",
+    "municipality"
+  ],
+  "variantGroups": [
+    {
+      "id": "source",
+      "options": [
+        {
+          "id": "web",
+          "label": "Web"
+        },
+        {
+          "id": "mail",
+          "label": "Mail"
+        },
+        {
+          "id": "dns",
+          "label": "DNS"
+        }
+      ]
+    }
+  ],
+  "variants": {
+    "web": {
+      "choropleth": {
+        "valueField": "web_pct",
+        "label": "{web_pct}% IPv6-ready ({web_positive} of {web_total})"
+      },
+      "municipality": {
+        "valueField": "web",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "IPv6 address",
+            "field": "web_ipv6"
+          },
+          {
+            "label": "Hosted by",
+            "field": "web_asn"
+          }
+        ]
+      }
+    },
+    "mail": {
+      "choropleth": {
+        "valueField": "mail_pct",
+        "label": "{mail_pct}% IPv6-ready ({mail_positive} of {mail_total})"
+      },
+      "municipality": {
+        "valueField": "mail",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "MX host",
+            "field": "mx_host"
+          },
+          {
+            "label": "IPv6 address",
+            "field": "mail_ipv6"
+          },
+          {
+            "label": "Hosted by",
+            "field": "mail_asn"
+          }
+        ]
+      }
+    },
+    "dns": {
+      "choropleth": {
+        "valueField": "dns_pct",
+        "label": "{dns_pct}% IPv6-ready ({dns_positive} of {dns_total})"
+      },
+      "municipality": {
+        "valueField": "dns",
+        "tooltip": [
+          {
+            "label": "Domain",
+            "field": "domain"
+          },
+          {
+            "label": "NS host",
+            "field": "ns_host"
+          },
+          {
+            "label": "IPv6 address",
+            "field": "ns_ipv6"
+          },
+          {
+            "label": "Provider",
+            "field": "dns_provider"
+          }
+        ]
+      }
+    }
+  },
+  "choropleth": {
+    "colorScale": [
+      [
+        0,
+        "#dc2626"
+      ],
+      [
+        50,
+        "#fbbf24"
+      ],
+      [
+        100,
+        "#16a34a"
+      ]
+    ],
+    "noDataColor": "#374151"
+  },
+  "municipality": {
+    "colorMap": {
+      "true": "#16a34a",
+      "false": "#dc2626",
+      "null": "#9ca3af"
+    },
+    "colorLabels": {
+      "true": "AAAA found",
+      "false": "IPv4 only",
+      "null": "No data"
+    }
+  }
+}
