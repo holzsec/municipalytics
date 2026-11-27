@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the map data (outputs/map/data/) from the monthly exports in data/."""
+"""Build the map website (outputs/map/: the frontend in map/site/ plus data/) from the monthly exports in data/."""
 from __future__ import annotations
 
 import argparse
@@ -16,17 +16,10 @@ from timeline import append_snapshot
 
 
 HERE = Path(__file__).resolve().parent
-
-
 ROOT = HERE.parent
-
-
+SITE = HERE / "site"
 DEFAULT_EXPORTS = ROOT / "data"
-
-
 GEOMETRY = ("countries.geojson", "nuts2.geojson", "nuts3.geojson", "munis_nuts3")
-
-
 EXPORT_NAME = re.compile(r"municipalytics-(\d{4}-\d{2})\.psv\.gz$")
 
 
@@ -86,15 +79,15 @@ def replace_directory(source: Path, target: Path) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build the Municipalytics map data from monthly export snapshots.")
+    parser = argparse.ArgumentParser(description="Build the Municipalytics map website from the monthly exports.")
     parser.add_argument("--exports", type=Path, nargs="+", default=[DEFAULT_EXPORTS],
                         help="Export files or directories with municipalytics-YYYY-MM.psv.gz (default: %(default)s)")
     parser.add_argument("--month", action="append", default=[],
                         help="Only use this month (repeatable), e.g. --month 2026-03 --month 2026-08")
     parser.add_argument("--geometry", type=Path, default=ROOT / "input" / "map",
                         help="Directory with the map geometry from download_map_inputs.py (default: %(default)s)")
-    parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "map" / "data",
-                        help="Output data directory; replaced when the build succeeds (default: %(default)s)")
+    parser.add_argument("--out", type=Path, default=ROOT / "outputs" / "map",
+                        help="Output website directory; replaced when the build succeeds (default: %(default)s)")
     args = parser.parse_args()
 
     exports = find_exports(args.exports, set(args.month))
@@ -130,9 +123,12 @@ def main() -> int:
         print(f"Updated {apply_latin_names(timeline, rows)} Latin municipality names", flush=True)
         if len(exports) > 1:
             build_change_stats(timeline)
-        replace_directory(timeline, out)
+        site = work / "site"
+        shutil.copytree(SITE, site)
+        shutil.move(str(timeline), str(site / "data"))
+        replace_directory(site, out)
 
-    print(f"Map data for {', '.join(month for month, _ in exports)} written to {out}", flush=True)
+    print(f"Map for {', '.join(month for month, _ in exports)} written to {out}", flush=True)
     return 0
 
 

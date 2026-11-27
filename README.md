@@ -11,7 +11,8 @@ wikidata/            1. collect municipality websites and e-mail addresses (SPAR
 dns/                 2. resolve web, mail and DNS records (ZDNS) and enrich them (IPinfo, CAIDA)
 export/              3. write the monthly dataset, one row per municipality
 map/                 4. build the map data from the datasets
-  build_map.py           entry point: datasets -> outputs/map/data/
+  build_map.py           entry point: datasets -> outputs/map/ (the website)
+  site/                  map frontend: index.html, about.md
   municipalities.py      dataset -> per-municipality records (input of every evaluation)
   evaluations/           one module per evaluation shown on the map
     hosting/                 physical location and operator jurisdiction
@@ -36,7 +37,7 @@ To be edited: `.env` (edit local settings and the IPinfo token (free!)).
 ## Data flow
 
 ```text
-municipality base ──> wikidata/ ──> dns/ ──> export/ ──> data/municipalytics-YYYY-MM.psv.gz ──> map/ ──> outputs/map/data/ ──> website
+municipality base ──> wikidata/ ──> dns/ ──> export/ ──> data/municipalytics-YYYY-MM.psv.gz ──> map/ ──> outputs/map/ ──> website
 (GISCO ID -> QID)     websites,     A/AAAA,   join per                                              evaluations
                       e-mails       MX, SPF,  municipality
                                     NS
@@ -159,9 +160,9 @@ The DNS stage already resolves more than the dataset contains (TXT, SOA, DMARC, 
 2. In `export/build_municipality_export.py`, read the records per domain, add them to the municipality record in `build()`, add the column (for example `dns_dmarc_json`) to `PSV_FIELDS` and fill it in `psv_row()`.
 3. Rebuild the dataset; the new column is then available to every evaluation as `month.rows[gisco_id]["dns_dmarc_json"]` (see below).
 
-## 4. `map/`: evaluations and map data
+## 4. `map/`: evaluations and the map website
 
-`build_map.py` turns the datasets into the website's `data/` folder. For every month, `municipalities.py` rebuilds the per-municipality records from the dataset (`Month`), then every evaluation module writes its files, and `timeline.py` adds the month to the timeline. Finally `change_stats.py` compares the first and the last month.
+`build_map.py` turns the datasets into the map website: the frontend from `map/site/` plus a generated `data/` folder. For every month, `municipalities.py` rebuilds the per-municipality records from the dataset (`Month`), then every evaluation module writes its files, and `timeline.py` adds the month to the timeline. Finally `change_stats.py` compares the first and the last month.
 
 ### Evaluations
 
@@ -192,13 +193,15 @@ A module consists of two files:
 
 ```bash
 .venv/bin/python map/download_map_inputs.py   # once: GISCO boundaries -> input/map/
-.venv/bin/python map/build_map.py             # datasets -> outputs/map/data/
-rsync -a --delete outputs/map/data/ ../municipalytics-map/data/
+.venv/bin/python map/build_map.py             # datasets -> outputs/map/
+python3 -m http.server -d outputs/map 8000    # view it locally at http://localhost:8000
 ```
 
 `download_map_inputs.py` downloads the Eurostat GISCO municipality (LAU) and NUTS boundaries and the Eurostat LAU table, and builds `input/map/` (countries, NUTS2, NUTS3 and municipalities grouped by NUTS3) with `build_map_inputs.py`. The boundaries are downloaded rather than stored here (© EuroGeographics for the administrative boundaries).
 
-`build_map.py` options: `--exports` (dataset files or directories, default `data/`), `--month` (only these months), `--geometry` (default `input/map/`) and `--out` (default `outputs/map/data/`, replaced only after a successful build). `outputs/map/data/` is the complete `data/` folder of the website; the frontend resides in the `municipalytics-map` repository, which publishes it.
+`build_map.py` options: `--exports` (dataset files or directories, default `data/`), `--month` (only these months), `--geometry` (default `input/map/`) and `--out` (default `outputs/map/`, replaced only after a successful build). `outputs/map/` is the complete static website (`index.html`, `about.md`, `data/`) and can be copied to any web server; the `data_syncs` job (`municipalytics/deploy.sh`) does this after every monthly run.
+
+`map/site/index.html` is a static page that loads everything it shows from `data/` at runtime: the months from `data/timeline.json` and the evaluations from `data/evaluations/index.json`. New months and evaluations therefore need no change to the frontend; only new panels or texts do.
 
 ## Setup
 

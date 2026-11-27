@@ -1,0 +1,2763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇪🇺</text></svg>" />
+  <title>Municipalytics</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: -apple-system, BlinkMacSystemFont,
+      "Segoe UI", "Liberation Sans", Arial, sans-serif; background: #f0f4f8; }
+
+    #map { position: fixed; inset: 0; z-index: 0; }
+
+    /* ── Top bar ── */
+    #topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+      height: 54px; display: flex; align-items: center; gap: 16px;
+      padding: 0 20px; background: #154194; zoom: 1.2;
+    }
+    .eu-stars { font-size: 22px; line-height: 1; flex-shrink: 0; }
+    .brand { font-size: 15px; font-weight: 600; color: #fff; letter-spacing: 0.1px; white-space: nowrap; }
+    .brand span { color: #FFCC00; }
+    .topbar-spacer { flex: 1; }
+
+    #eval-tabs {
+      display: flex; gap: 4px; flex-wrap: nowrap; overflow-x: auto;
+      scrollbar-width: none; margin-left: auto;
+    }
+    #eval-tabs::-webkit-scrollbar { display: none; }
+    .eval-tab {
+      display: flex; align-items: center; gap: 5px;
+      padding: 5px 13px; border-radius: 3px;
+      border: 1px solid rgba(255,255,255,0.22);
+      cursor: pointer; font-size: 12.5px; font-weight: 500; white-space: nowrap;
+      background: transparent; color: rgba(255,255,255,0.82); transition: all 0.15s;
+    }
+    .eval-tab:hover { background: rgba(255,255,255,0.12); color: #fff; }
+    .eval-tab.active { background: #fff; color: #154194; border-color: #fff; }
+    .tab-icon { line-height: 1; }
+    .tab-label { overflow: hidden; text-overflow: ellipsis; }
+    .tab-short { display: none; }
+    .about-link {
+      display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+      border: 1px solid rgba(255,255,255,0.2); background: transparent;
+      color: rgba(255,255,255,0.75); border-radius: 3px; cursor: pointer;
+      padding: 5px 10px; font-size: 12.5px; font-weight: 500; white-space: nowrap;
+    }
+    .about-link:hover { background: rgba(255,255,255,0.12); color: #fff; }
+
+
+    /* ── Left-side controls (back + level toggle) ── */
+    #left-controls {
+      position: fixed; top: 74px; left: 56px; z-index: 999;
+      display: flex; flex-direction: column; gap: 6px; zoom: 1.2;
+      transition: transform 0.18s ease, opacity 0.18s ease;
+    }
+    body.controls-collapsed #left-controls { transform: translateX(-18px); opacity: 0; pointer-events: none; }
+    #subnav-toggle {
+      position: fixed; top: 74px; left: 16px; z-index: 1001;
+      width: 32px; height: 32px; border: 1px solid #dde3ec;
+      border-radius: 4px; background: #fff; color: #154194;
+      font-size: 13px; font-weight: 800; cursor: pointer;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.10); zoom: 1.2;
+    }
+    #subnav-toggle:hover { background: #f0f4fb; }
+    #nav-back { display: none; }
+    .nav-back-btn {
+      display: flex; align-items: center; gap: 6px;
+      background: #fff; border: 1px solid #dde3ec; border-radius: 4px;
+      padding: 6px 12px; font-size: 12.5px; font-weight: 500; color: #154194;
+      cursor: pointer; box-shadow: 0 1px 6px rgba(0,0,0,0.1); transition: background 0.15s;
+    }
+    .nav-back-btn:hover { background: #f0f4fb; }
+    .nav-back-arrow { font-size: 14px; line-height: 1; }
+
+    #level-controls { display: none; }
+    .level-btn-group {
+      display: flex;
+      background: #fff; border: 1px solid #dde3ec; border-radius: 4px;
+      overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+    }
+    .level-btn {
+      padding: 5px 11px; font-size: 11.5px; font-weight: 600;
+      border: none; background: transparent; color: #64748b;
+      cursor: pointer; transition: all 0.15s; border-right: 1px solid #dde3ec;
+      line-height: 1.4;
+    }
+    .level-btn:last-child { border-right: none; }
+    .level-btn:hover { background: #f0f4fb; color: #154194; }
+    .level-btn.active { background: #154194; color: #fff; }
+    .level-btn-label { font-size: 9.5px; font-weight: 400; opacity: 0.8; display: block; }
+
+    /* ── Variant sub-selector (per-eval switch buttons, left-side card) ── */
+    #variant-controls { display: none; flex-direction: column; gap: 6px; }
+    #variant-controls.visible { display: flex; }
+    .variant-group {
+      display: flex; align-items: stretch;
+      background: #fff; border: 1px solid #dde3ec; border-radius: 4px;
+      overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,0.1);
+    }
+    .variant-group-label {
+      font-size: 9px; font-weight: 700; color: #64748b;
+      letter-spacing: 0.5px; text-transform: uppercase; white-space: nowrap;
+      padding: 0 8px; display: flex; align-items: center;
+      background: #f8fafc; border-right: 1px solid #dde3ec;
+    }
+    .variant-btn-group { display: flex; flex: 1; }
+    .variant-btn {
+      flex: 1; padding: 5px 11px; font-size: 11.5px; font-weight: 600;
+      border: none; background: transparent; color: #64748b;
+      cursor: pointer; transition: all 0.15s; border-right: 1px solid #dde3ec;
+      white-space: nowrap; line-height: 1.4;
+    }
+    .variant-btn:last-child { border-right: none; }
+    .variant-btn:hover { background: #f0f4fb; color: #154194; }
+    .variant-btn.active { background: #154194; color: #fff; }
+
+    /* ── Right info panel ── */
+    #info-panel {
+      position: fixed; top: 74px; right: 16px; z-index: 1000;
+      width: 280px; background: #fff; border: 1px solid #dde3ec;
+      border-radius: 6px; box-shadow: 0 2px 12px rgba(21,65,148,0.10);
+      overflow: hidden; transform: translateX(300px);
+      transition: transform 0.25s ease; zoom: 1.2;
+    }
+    #info-panel.visible { transform: translateX(0); }
+    #info-panel.pinned { border-color: #154194; }
+    #info-panel-header {
+      background: #f0f4fb; border-bottom: 1px solid #dde3ec;
+      padding: 10px 12px 8px;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    #info-panel.pinned #info-panel-header { background: #e8eef8; }
+    .info-level-badge {
+      display: inline-block; font-size: 10px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.5px; color: #154194; background: #e0e9f8;
+      padding: 2px 6px; border-radius: 2px; margin-bottom: 4px;
+    }
+    .info-title { font-size: 14px; font-weight: 600; color: #1a202c; }
+    .info-sub   { font-size: 11.5px; color: #718096; margin-top: 2px; }
+    .info-header-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .info-pin-indicator { font-size: 12px; color: #154194; opacity: 0; transition: opacity 0.15s; }
+    #info-panel.pinned .info-pin-indicator { opacity: 1; }
+    #info-close {
+      background: none; border: none; color: #a0aec0; font-size: 18px;
+      line-height: 1; cursor: pointer; padding: 0;
+    }
+    #info-close:hover { color: #4a5568; }
+    #info-body { padding: 10px 12px 12px; user-select: text; }
+
+    .info-row {
+      display: flex; justify-content: space-between; align-items: baseline;
+      padding: 4px 0; border-bottom: 1px solid #f0f4f8; font-size: 12.5px;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-row .lbl { color: #718096; }
+    .info-row .val { color: #2d3748; font-weight: 500; text-align: right; }
+    .info-row a {
+      color: #154194; text-decoration: none; font-size: 11.5px;
+      max-width: 170px; overflow: hidden; text-overflow: ellipsis;
+      white-space: nowrap; display: block;
+    }
+    .info-row a:hover { text-decoration: underline; }
+    .stat-block { margin-top: 6px; }
+    .stat-header {
+      display: flex; justify-content: space-between; align-items: baseline;
+      font-size: 11.5px; color: #4a5568; margin-bottom: 5px;
+    }
+    .stat-header .pct { font-size: 20px; font-weight: 700; color: #154194; }
+    .stat-bar-track { height: 6px; background: #e2e8f0; border-radius: 3px; overflow: hidden; }
+    .stat-bar-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease; }
+    .stat-counts { font-size: 11px; color: #a0aec0; margin-top: 4px; }
+
+    /* ── Legend ── */
+    #legend {
+      position: fixed; bottom: 28px; left: 16px; z-index: 1000;
+      background: #fff; border: 1px solid #dde3ec;
+      border-radius: 6px; padding: 10px 14px;
+      box-shadow: 0 2px 12px rgba(21,65,148,0.10); min-width: 150px; zoom: 1.2;
+    }
+    #legend.closed { display: none; }
+    .legend-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .legend-title {
+      font-size: 10.5px; font-weight: 700; color: #154194;
+      text-transform: uppercase; letter-spacing: 0.6px;
+    }
+    .legend-close {
+      border: none; background: transparent; color: #94a3b8; cursor: pointer;
+      font-size: 17px; line-height: 1; padding: 0 2px;
+    }
+    .legend-close:hover { color: #475569; }
+    #legend-toggle {
+      position: fixed; left: 16px; bottom: 28px; z-index: 1000; display: none;
+      background: #fff; border: 1px solid #dde3ec; border-radius: 6px;
+      padding: 7px 10px; color: #154194; font-size: 12px; font-weight: 600;
+      box-shadow: 0 2px 12px rgba(21,65,148,0.10); cursor: pointer; zoom: 1.2;
+    }
+    #legend-toggle.visible { display: block; }
+    .legend-item {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: #4a5568; margin-bottom: 5px;
+    }
+    .legend-dot { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+    .legend-gradient { height: 8px; border-radius: 3px; margin-top: 10px; margin-bottom: 4px; }
+    .legend-range { display: flex; justify-content: space-between; font-size: 10.5px; color: #718096; }
+    .legend-note { font-size: 10px; color: #9ca3af; margin-top: 3px; }
+    .legend-nodata {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px; color: #718096;
+      margin-top: 7px; padding-top: 7px; border-top: 1px solid #f0f4f8;
+    }
+
+    /* ── Loading ── */
+    #loading {
+      position: fixed; bottom: 28px; right: 16px; z-index: 2000;
+      background: #fff; border: 1px solid #dde3ec; border-radius: 6px; padding: 8px 14px;
+      box-shadow: 0 2px 12px rgba(21,65,148,0.10);
+      display: none; align-items: center; gap: 8px; font-size: 12.5px; color: #4a5568; zoom: 1.2;
+    }
+    #loading.show { display: flex; }
+    .spinner {
+      width: 16px; height: 16px; flex-shrink: 0;
+      border: 2px solid #e2e8f0; border-top-color: #154194;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Extra info panel (donut / top-regions) ── */
+    #org-donut-wrap {
+      display: none; padding: 8px 12px 6px; border-top: 1px solid #dde3ec;
+    }
+    #org-donut-wrap.visible { display: block; }
+    .donut-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .donut-title {
+      font-size: 10px; font-weight: 600; color: #64748b;
+      text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 4px;
+    }
+    .donut-close {
+      border: none; background: transparent; color: #94a3b8; cursor: pointer;
+      font-size: 18px; line-height: 1; padding: 0 2px;
+    }
+    .donut-close:hover { color: #475569; }
+    #org-donut { width: 100%; height: 150px; }
+    #donut-legend {
+      margin-top: 4px; display: flex; flex-direction: column; gap: 1px;
+      max-height: 80px; overflow-y: auto; scrollbar-width: thin;
+    }
+    .donut-legend-item {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 10.5px; color: #374151; padding: 2px 3px; border-radius: 3px;
+      cursor: pointer; transition: background 0.1s;
+    }
+    .donut-legend-item:hover { background: #f0f4f8; }
+    .donut-legend-item.selected { background: #e8eef8; font-weight: 600; }
+    .donut-legend-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .donut-legend-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .donut-legend-count { color: #94a3b8; font-size: 10px; white-space: nowrap; }
+
+    .leaflet-tooltip {
+      background: #fff; border: 1px solid #dde3ec; border-radius: 4px; padding: 5px 9px;
+      font-size: 12.5px; color: #2d3748; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    .leaflet-tooltip::before { display: none; }
+    .leaflet-control-zoom { zoom: 1.2; }
+    .tip-name { font-weight: 600; }
+    .tip-val  { color: #154194; }
+
+    /* ── About modal ── */
+    #about-modal {
+      position: fixed; inset: 0; z-index: 2400; display: none;
+      background: rgba(15, 23, 42, 0.42); padding: 72px 18px 18px;
+    }
+    #about-modal.visible { display: block; }
+    .about-modal-panel {
+      position: relative; width: min(920px, 100%); height: min(760px, 100%);
+      margin: 0 auto; background: #fff; border: 1px solid #cbd5e1;
+      border-radius: 8px; box-shadow: 0 14px 40px rgba(15,23,42,0.28);
+      overflow: hidden;
+    }
+    .about-modal-close {
+      position: absolute; top: 9px; right: 10px; z-index: 1;
+      border: none; background: #f1f5f9; color: #334155; border-radius: 4px;
+      width: 30px; height: 30px; font-size: 20px; line-height: 1; cursor: pointer;
+    }
+    .about-modal-close:hover { background: #e2e8f0; }
+    #about-content {
+      width: 100%; height: 100%; overflow: auto; padding: 24px 30px 30px;
+      background: #fff; color: #1f2937; line-height: 1.55; font-size: 14px;
+    }
+    #about-content h1 { margin: 0 0 14px; color: #0f172a; font-size: 30px; line-height: 1.1; }
+    #about-content h2 { margin: 24px 0 9px; color: #154194; font-size: 19px; }
+    #about-content h3 { margin: 18px 0 7px; color: #0f172a; font-size: 15px; }
+    #about-content p { margin: 9px 0; }
+    #about-content ul, #about-content ol { margin: 9px 0 0 22px; padding: 0; }
+    #about-content li { margin: 4px 0; }
+    #about-content a { color: #154194; text-decoration: none; }
+    #about-content a:hover { text-decoration: underline; }
+    #about-content pre {
+      overflow-x: auto; padding: 12px; border-radius: 6px; background: #f8fafc;
+      border: 1px solid #e2e8f0; color: #0f172a; font-size: 12px; line-height: 1.45;
+    }
+    #about-content code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+
+    @media (max-width: 720px) {
+      html, body { overflow: hidden; }
+      #topbar {
+        height: 48px; min-height: 48px; gap: 8px; padding: 0 10px; zoom: 1;
+      }
+      .eu-stars { font-size: 18px; }
+      .brand { font-size: 14px; }
+      .about-link { padding: 5px 8px; font-size: 11.5px; }
+      #eval-tabs {
+        max-width: calc(100vw - 174px); gap: 3px;
+      }
+      .eval-tab { justify-content: center; padding: 5px 6px; font-size: 10.8px; gap: 3px; }
+      .eval-tab .tab-label { max-width: 56px; }
+      .eval-tab[data-id="providers"] .tab-label { max-width: 38px; }
+      .tab-full { display: none; }
+      .tab-short { display: inline; }
+      #left-controls {
+        top: 58px; left: 8px; right: 8px; zoom: 1;
+        max-width: calc(100vw - 16px);
+      }
+      body.controls-collapsed #left-controls { transform: translateY(-8px); opacity: 0; pointer-events: none; }
+      #subnav-toggle { top: 58px; width: 28px; height: 30px; zoom: 1; }
+      .nav-back-btn { padding: 6px 9px; font-size: 11.5px; max-width: 100%; }
+      #nav-back-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .level-btn-group, .variant-group { max-width: 100%; overflow-x: auto; }
+      .level-btn, .variant-btn { padding: 5px 9px; font-size: 11px; }
+      .variant-group-label { padding: 0 6px; font-size: 8.5px; }
+
+      #info-panel {
+        top: auto; left: 0; right: 0; bottom: 0; width: 100%;
+        max-height: 58vh; border-radius: 10px 10px 0 0;
+        transform: translateY(110%); zoom: 1;
+      }
+      #info-panel.visible { transform: translateY(0); }
+      #info-panel-header { padding: 9px 12px 7px; }
+      #info-body { max-height: 20vh; overflow-y: auto; padding: 8px 12px; }
+      .info-title { font-size: 13px; }
+      .info-row { font-size: 11.5px; }
+      .stat-header .pct { font-size: 15px !important; }
+
+      #org-donut-wrap { padding: 7px 12px 8px; }
+      #org-donut-wrap.collapsed #org-donut,
+      #org-donut-wrap.collapsed #donut-legend { display: none; }
+      #org-donut { height: 92px; }
+      #donut-legend { max-height: 58px; }
+
+      #legend {
+        left: 8px; bottom: 24px; max-width: min(210px, calc(100vw - 84px));
+        padding: 8px 10px; zoom: 1;
+      }
+      .legend-head { margin-bottom: 6px; }
+      .legend-title { font-size: 9.5px; }
+      .legend-item { font-size: 11px; margin-bottom: 4px; }
+      #legend-toggle { left: 8px; bottom: 24px; padding: 7px 9px; zoom: 1; }
+      #loading { right: 8px; bottom: 72px; zoom: 1; }
+      .leaflet-control-zoom { zoom: 1; }
+      .leaflet-control-attribution {
+        font-size: 9px; max-width: 72vw; white-space: nowrap; overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #about-modal { padding: 58px 8px 8px; }
+      .about-modal-panel { height: min(720px, 100%); border-radius: 8px; }
+      #about-content { padding: 18px; font-size: 13px; }
+      #about-content h1 { font-size: 24px; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<nav id="topbar">
+  <span class="eu-stars">🇪🇺</span>
+  <div class="brand">Municipal<span>ytics</span></div>
+  <div class="topbar-spacer"></div>
+  <div id="eval-tabs"></div>
+  <button class="about-link" onclick="showAboutModal()">About</button>
+</nav>
+
+<!-- Left-side controls: back button + NUTS level toggle + variant selector -->
+<button id="subnav-toggle" onclick="toggleControls()" title="Show or hide subnavigation">‹</button>
+<div id="left-controls">
+  <div id="nav-back">
+    <button class="nav-back-btn" onclick="navBack()">
+      <span class="nav-back-arrow">←</span>
+      <span id="nav-back-label">Back to Europe</span>
+    </button>
+  </div>
+  <div id="level-controls">
+    <div class="level-btn-group">
+      <button class="level-btn" data-level="nuts2" onclick="setSubdivLevel('nuts2')">
+        NUTS 2<span class="level-btn-label">Regions</span>
+      </button>
+      <button class="level-btn" data-level="nuts3" onclick="setSubdivLevel('nuts3')">
+        NUTS 3<span class="level-btn-label">Districts</span>
+      </button>
+      <button class="level-btn" data-level="lau" onclick="setSubdivLevel('lau')">
+        LAU<span class="level-btn-label">Municipalities</span>
+      </button>
+    </div>
+  </div>
+  <div id="variant-controls"></div>
+</div>
+
+<!-- Info panel (right side) -->
+<div id="info-panel">
+  <div id="info-panel-header">
+    <div>
+      <div class="info-level-badge" id="info-badge">Country</div>
+      <div class="info-title" id="info-title">—</div>
+      <div class="info-sub"   id="info-sub"></div>
+    </div>
+    <div class="info-header-actions">
+      <span class="info-pin-indicator" title="Pinned">📌</span>
+      <button id="info-close" onclick="hideInfo()">×</button>
+    </div>
+  </div>
+  <div id="info-body"></div>
+  <div id="org-donut-wrap">
+    <div class="donut-head">
+      <div class="donut-title" id="org-extra-title">Infrastructure providers</div>
+      <button class="donut-close" onclick="hideDonutPanel()" title="Close provider summary">×</button>
+    </div>
+    <div id="org-donut"></div>
+    <div id="donut-legend"></div>
+  </div>
+</div>
+
+<div id="legend"></div>
+<button id="legend-toggle" onclick="showLegendPanel()">Legend</button>
+
+<!-- Timeline date slider -->
+<div id="timeline-bar" style="position:absolute;left:50%;bottom:18px;transform:translateX(-50%);
+     z-index:1000;background:rgba(255,255,255,.96);border:1px solid #94a3b8;border-radius:3px;
+     box-shadow:0 1px 4px rgba(0,0,0,.14);padding:7px 11px;display:none;align-items:center;gap:10px;
+     font:13px/1.2 Arial,Helvetica,sans-serif;color:#1e293b">
+  <span style="font-weight:600;color:#475569">Snapshot</span>
+  <input type="range" id="timeline-slider" min="0" max="0" step="1" value="0"
+         style="width:220px;accent-color:#154194" oninput="requestDateChange(+this.value)">
+  <span id="timeline-label" style="min-width:64px;font-weight:700;color:#154194;text-align:center"></span>
+  <button id="timeline-compare" onclick="toggleComparison()"
+          style="border:1px solid #94a3b8;border-radius:2px;background:#fff;color:#154194;
+                 padding:5px 9px;font-weight:700;cursor:pointer">Δ Change</button>
+  <button id="timeline-top-changes" onclick="toggleChangeStats()"
+          style="display:none;border:1px solid #94a3b8;border-radius:2px;background:#fff;color:#154194;
+                 padding:5px 9px;font-weight:700;cursor:pointer">Statistics</button>
+</div>
+<div id="change-stats-panel" style="position:absolute;left:50%;bottom:72px;transform:translateX(-50%);
+     z-index:1100;width:min(860px,calc(100vw - 28px));max-height:62vh;overflow:auto;display:none;background:rgba(255,255,255,.98);
+     border:1px solid #94a3b8;border-radius:3px;box-shadow:0 1px 5px rgba(0,0,0,.16);
+     padding:12px 14px;font:13.5px/1.4 Arial,Helvetica,sans-serif;color:#1e293b"></div>
+<style>
+  #change-stats-panel strong { font-weight: 600; }
+  .provider-scroll { overflow-x: auto; scrollbar-width: thin; }
+  .provider-country-table { min-width: 790px; }
+  .provider-country-row,
+  .provider-country-head { display:grid;grid-template-columns:130px repeat(3,minmax(190px,1fr));gap:12px;align-items:center; }
+  .provider-country-row { min-height:42px;padding:5px 0;border-top:1px solid #e8edf3; }
+  .provider-country-head { padding:4px 0 7px;color:#64748b;font-size:12px;letter-spacing:.02em; }
+  .provider-country-name,.provider-number { white-space:nowrap; }
+  .provider-country-name { overflow:hidden;text-overflow:ellipsis; }
+  .provider-region-row { padding:9px 8px 5px;margin-top:3px;background:#f0f4fb;border-top:1px solid #d9e2ee;color:#154194;font-size:11.5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em; }
+  .provider-number { color:#475569;font-variant-numeric:tabular-nums;font-size:12.5px; }
+  .provider-penetration-table { min-width:560px; }
+  .provider-penetration-row { display:grid;grid-template-columns:150px minmax(150px,1fr) 125px;gap:12px;min-height:36px;padding:5px 0;border-top:1px solid #e8edf3;align-items:center; }
+  .provider-service-table { min-width:820px; }
+  .provider-service-row,.provider-service-head { display:grid;grid-template-columns:minmax(210px,1.5fr) repeat(6,minmax(76px,.7fr));gap:8px;align-items:center; }
+  .provider-service-row { min-height:39px;padding:5px 0;border-top:1px solid #e8edf3; }
+  .provider-service-head { padding:5px 8px;color:#64748b;font-size:11.5px;text-align:center; }
+  .provider-service-groups { display:grid;grid-template-columns:minmax(210px,1.5fr) repeat(6,minmax(76px,.7fr));gap:8px;padding:8px 8px 2px;background:#f0f4fb;color:#154194;font-size:12px;font-weight:600;text-align:center; }
+  .provider-service-card { overflow:hidden;border:1px solid #dde3ec;border-radius:6px;background:#fff;box-shadow:0 2px 12px rgba(21,65,148,.10); }
+  .provider-service-row { padding-left:8px;padding-right:8px; }
+  .provider-service-row > :nth-child(2),.provider-service-row > :nth-child(4),.provider-service-row > :nth-child(6),
+  .provider-service-head > :nth-child(2),.provider-service-head > :nth-child(4),.provider-service-head > :nth-child(6) { border-left:1px solid #dde3ec; }
+  .provider-service-value { white-space:nowrap;text-align:center;font-variant-numeric:tabular-nums; }
+  .provider-country-link { border:0;background:none;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer; }
+  .provider-country-link:hover { color:#154194;text-decoration:underline; }
+  .provider-stat-button { font:inherit;font-weight:500;transition:border-color .15s,background .15s; }
+  .provider-stat-button.active { font-weight:700; }
+  @media (max-width:720px) {
+    #timeline-bar { width:calc(100vw - 12px);bottom:6px;padding:7px 8px!important;gap:6px!important;box-sizing:border-box;overflow-x:auto; }
+    #timeline-bar > span:first-child { display:none; }
+    #timeline-slider { width:105px!important;min-width:80px; }
+    #timeline-label { min-width:58px!important;font-weight:600!important; }
+    #timeline-compare,#timeline-top-changes { padding:6px 8px!important;font-weight:500!important;white-space:nowrap; }
+    #change-stats-panel { width:calc(100vw - 12px)!important;bottom:58px!important;max-height:calc(100vh - 122px)!important;padding:12px!important;box-sizing:border-box;font-size:14px!important; }
+    .provider-report-header { align-items:flex-start!important;flex-wrap:wrap; }
+    .provider-report-controls { order:3;width:100%;flex-wrap:wrap; }
+    .provider-report-controls .provider-stat-button { flex:1 1 auto;padding:8px 10px!important; }
+    .provider-tech-controls { display:grid!important;grid-template-columns:repeat(3,1fr); }
+    .provider-tech-controls .provider-stat-button { padding:9px 8px!important; }
+    .provider-legend { grid-template-columns:repeat(2,minmax(0,1fr))!important; }
+  }
+  @media (max-width:420px) {
+    .provider-legend { grid-template-columns:1fr!important; }
+  }
+</style>
+
+<div id="loading"><div class="spinner"></div><span id="loading-msg">Loading…</span></div>
+
+<div id="about-modal" onclick="hideAboutModal(event)" role="dialog" aria-modal="true" aria-label="About Municipalytics">
+  <div class="about-modal-panel" onclick="event.stopPropagation()">
+    <button class="about-modal-close" onclick="hideAboutModal()" title="Close about">×</button>
+    <div id="about-content">Loading…</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════════════════════════
+const BASE  = 'data/';
+const EVALS = 'data/evaluations/';
+
+// Sparse timeline fields are encoded as {date: value}. Raw fetched tiles stay
+// cached; resolved tiles are rebuilt whenever the selected snapshot changes.
+const TL = {
+  dates: [], current: null, requested: null, changing: false,
+  compare: false, version: 0, renderedVersion: 0,
+  changeStats: null, statsOpen: false, providerDetail: null,
+  providerReportMode: 'countries', providerReportTech: 'web', providerReportIndex: 0,
+  providerServiceCountry: null, providerCountriesGrouped: true,
+};
+const UN_COUNTRY_REGIONS = {
+  'Northern Europe': ['DK','EE','FI','IS','IE','LV','LT','NO','SE'],
+  'Eastern Europe': ['BG','CZ','HU','PL','RO','SK'],
+  'Southern Europe': ['HR','EL','IT','MT','PT','SI','ES'],
+  'Western Europe': ['AT','BE','FR','DE','LI','LU','NL'],
+  'Western Asia': ['CY'],
+};
+const UN_REGION_ORDER = Object.keys(UN_COUNTRY_REGIONS);
+
+function countryRegion(country) {
+  return UN_REGION_ORDER.find(region => UN_COUNTRY_REGIONS[region].includes(country)) ?? 'Other';
+}
+
+function orderedCountryEntries(countries) {
+  const entries = Object.entries(countries ?? {}).sort((a,b) => countryName(a[0]).localeCompare(countryName(b[0])));
+  if (!TL.providerCountriesGrouped) return [{region:null,entries}];
+  const groups = [...UN_REGION_ORDER,'Other'];
+  return groups.map(region => ({region,entries:entries.filter(([country]) => countryRegion(country) === region)})).filter(group => group.entries.length);
+}
+
+function toggleCountryGrouping() {
+  TL.providerCountriesGrouped = !TL.providerCountriesGrouped;
+  renderChangeStats();
+}
+
+function countryGroupingButton() {
+  return `<button class="provider-stat-button" onclick="toggleCountryGrouping()" style="border:1px solid #d7dee8;border-radius:4px;padding:6px 10px;background:#fff;color:#475569;cursor:pointer">${TL.providerCountriesGrouped?'Ungroup':'Group'}</button>`;
+}
+
+function countryGroupingToolbar() {
+  return `<div style="display:flex;justify-content:flex-end;margin:1px 0 7px">${countryGroupingButton()}</div>`;
+}
+const CHANGE_SCALE = [[0,'#b91c1c'],[50,'#f8fafc'],[100,'#047857']];
+
+function resolveSeriesAt(series, selectedDate) {
+  if (series === null || typeof series !== 'object' || Array.isArray(series)) return series;
+  let bestVal = null, bestDate = null;
+  for (const date in series) {
+    if (date <= selectedDate && (bestDate === null || date > bestDate)) {
+      bestDate = date;
+      bestVal = series[date];
+    }
+  }
+  return bestDate === null ? null : bestVal;
+}
+
+function resolveSeries(series) { return resolveSeriesAt(series, TL.current); }
+
+function resolveTileAt(raw, selectedDate) {
+  const resolved = {};
+  for (const key in raw) {
+    const record = raw[key], fields = {};
+    for (const field in record) fields[field] = resolveSeriesAt(record[field], selectedDate);
+    resolved[key] = fields;
+  }
+  return resolved;
+}
+
+function resolveTile(raw) { return resolveTileAt(raw, TL.current); }
+
+function resolveAggregateTile(raw) {
+  if (!TL.compare || TL.dates.length < 2) return resolveTile(raw);
+  const baseline = resolveTileAt(raw, TL.dates[0].date);
+  const current = resolveTileAt(raw, TL.dates.at(-1).date);
+  const compared = {};
+  for (const key of new Set([...Object.keys(baseline), ...Object.keys(current)])) {
+    const before = baseline[key] ?? {}, after = current[key] ?? {}, record = {};
+    for (const field of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      const a = before[field], b = after[field];
+      record[field] = typeof a === 'number' && typeof b === 'number'
+        ? Math.round((b - a) * 1000000) / 1000000 : b;
+    }
+    record.__baseline = before;
+    record.__current = after;
+    compared[key] = record;
+  }
+  return compared;
+}
+
+function resolveMunicipalityTile(raw) {
+  if (!TL.compare || TL.dates.length < 2) return resolveTile(raw);
+  const baseline = resolveTileAt(raw, TL.dates[0].date);
+  const current = resolveTileAt(raw, TL.dates.at(-1).date);
+  const compared = {};
+  for (const key of new Set([...Object.keys(baseline), ...Object.keys(current)])) {
+    compared[key] = {
+      ...(current[key] ?? {}),
+      __baseline: baseline[key] ?? {},
+      __current: current[key] ?? {},
+    };
+  }
+  return compared;
+}
+
+function timelineCacheKey() {
+  return TL.compare ? `compare:${TL.dates[0]?.date}:${TL.dates.at(-1)?.date}` : TL.current;
+}
+
+function formatChange(value, field = '') {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+  const number = Number(value);
+  const sign = number > 0 ? '+' : '';
+  return `${sign}${number.toLocaleString(undefined,{maximumFractionDigits:Number.isInteger(number)?0:1})}${field.includes('pct') ? ' pp' : ''}`;
+}
+
+const MUNICIPALITY_CHANGE_STYLES = {
+  improved: { colour:'#15803d', label:'Improved' },
+  worsened: { colour:'#b91c1c', label:'Worsened' },
+  within_eu: { colour:'#2563eb', label:'Changed within EU/EEA' },
+  operator_changed: { colour:'#0891b2', label:'Operator changed within category' },
+  changed: { colour:'#7c3aed', label:'Changed' },
+  gained: { colour:'#d97706', label:'Data newly available' },
+  lost: { colour:'#64748b', label:'Data no longer available' },
+  unchanged: { colour:'transparent', label:'Unchanged' },
+};
+
+function municipalityChange(evalMeta, evalRow) {
+  const field = evalMeta?.municipality?.valueField;
+  if (!field || !evalRow) return { ...MUNICIPALITY_CHANGE_STYLES.unchanged, before:null, after:null };
+  const before = evalRow.__baseline?.[field] ?? null;
+  const after = evalRow.__current?.[field] ?? evalRow[field] ?? null;
+  const providerField = (field === 'web' || field.startsWith('web_')) ? 'web_asn'
+    : (field === 'dns' || field.startsWith('dns_')) ? 'dns_provider'
+    : field.startsWith('mail_spf_') ? 'mail_spf_asn'
+    : (field === 'mail' || field.startsWith('mail_')) ? 'mail_asn' : null;
+  const providerBefore = providerField ? evalRow.__baseline?.[providerField] ?? null : null;
+  const providerAfter = providerField ? evalRow.__current?.[providerField] ?? evalRow[providerField] ?? null : null;
+  let kind = 'changed';
+  let label = null;
+  if (before === after) {
+    kind = 'unchanged';
+    if (providerBefore && providerAfter && providerBefore !== providerAfter) {
+      kind = 'operator_changed';
+      return { kind, before, after, providerBefore, providerAfter, ...MUNICIPALITY_CHANGE_STYLES[kind] };
+    }
+  }
+  else if (before === null) kind = 'gained';
+  else if (after === null) kind = 'lost';
+  else if (typeof before === 'boolean' && typeof after === 'boolean') kind = after ? 'improved' : 'worsened';
+  else {
+    const euValues = new Set(['in_country','eu']);
+    if (before === 'external' && euValues.has(after)) {
+      kind = 'improved'; label = 'Moved into EU/EEA';
+    }
+    else if (euValues.has(before) && after === 'external') {
+      kind = 'worsened'; label = 'Moved outside EU/EEA';
+    }
+    else if (euValues.has(before) && euValues.has(after)) kind = 'within_eu';
+  }
+  return { kind, before, after, providerBefore, providerAfter, ...MUNICIPALITY_CHANGE_STYLES[kind], ...(label ? {label} : {}) };
+}
+
+function municipalityChangeValues(change) {
+  const operators = change.providerBefore || change.providerAfter
+    ? `${change.providerBefore ?? '—'} → ${change.providerAfter ?? '—'}` : '';
+  if (change.kind === 'operator_changed') return operators;
+  const values = `${change.before ?? '—'} → ${change.after ?? '—'}`;
+  return operators ? `${values} · ${operators}` : values;
+}
+
+function buildChangeInfoHtml(evalMeta, row, useSubdivFields = false) {
+  const choropleth = evalMeta.choropleth;
+  const field = useSubdivFields && choropleth.subdivValueField
+    ? choropleth.subdivValueField : choropleth.valueField;
+  const delta = row[field];
+  if (delta === null || delta === undefined)
+    return '<div class="info-row"><span class="lbl">Not comparable</span></div>';
+  const before = row.__baseline ?? {}, after = row.__current ?? {};
+  const beforeCount = selectedCountForValueField(before, field);
+  const afterCount = selectedCountForValueField(after, field);
+  const colour = scaleColor(delta, CHANGE_SCALE, [-10,10]);
+  let html = `<div class="stat-block">
+    <div class="stat-header"><span>Change</span><span class="pct" style="font-size:16px">${formatChange(delta,field)}</span></div>
+    <div class="stat-bar-track"><div class="stat-bar-fill" style="width:${Math.min(100,Math.abs(delta)*10)}%;background:${colour}"></div></div>`;
+  if (beforeCount && afterCount) {
+    html += `<div class="stat-counts">Selected: ${beforeCount.count.toLocaleString()} → ${afterCount.count.toLocaleString()} (${formatChange(afterCount.count-beforeCount.count)})</div>`;
+    html += `<div class="stat-counts">Evaluated: ${beforeCount.total.toLocaleString()} → ${afterCount.total.toLocaleString()} (${formatChange(afterCount.total-beforeCount.total)})</div>`;
+  }
+  return html + '</div>';
+}
+
+function currentChangeRanking() {
+  if (S.eval?.id === 'providers') {
+    const technology = S.evalVariants?.providers?.source ?? 'web';
+    const report = TL.changeStats?.provider_report;
+    if (!report) return null;
+    return { mode:TL.compare ? 'provider_changes' : 'provider_report', field:technology, report };
+  }
+  if (S.eval?.id === 'hosting' && !TL.compare) {
+    const technology = S.evalVariants?.[S.eval.id]?.source ?? 'web';
+    const countries = TL.changeStats?.provider_country_changes?.[technology];
+    const report = TL.changeStats?.provider_report;
+    if (!countries && !report) return null;
+    return { mode:'provider_report', field:technology, countries:countries ?? {}, report };
+  }
+  const field = resolveEvalMeta(S.eval)?.municipality?.valueField;
+  const countries = TL.changeStats?.fields?.[field];
+  if (!countries) return null;
+  return { mode:'categories', field, rows: Object.entries(countries)
+    .map(([country, stats]) => ({country, ...stats}))
+    .filter(row => row.external_to_inside > 0)
+    .sort((a,b) => b.external_to_inside - a.external_to_inside || b.net_inside - a.net_inside)
+    .slice(0,5) };
+}
+
+function providerGainHtml(field) {
+  const technology = field.startsWith('web_') ? 'web'
+    : field.startsWith('dns_') ? 'dns'
+    : field.startsWith('mail_') ? 'mail' : null;
+  const gains = TL.changeStats?.provider_gains?.[technology];
+  if (!gains) return '';
+  const techButtons = [['web','🌐 Web'],['mail','✉ Mail'],['dns','◆ DNS']].map(([value,label]) => `<button class="provider-stat-button${technology===value?' active':''}" onclick="setChangeTechnology('${value}')" style="border:1px solid ${technology===value?'#154194':'#d7dee8'};border-radius:4px;padding:7px 16px;background:${technology===value?'#154194':'#fff'};color:${technology===value?'#fff':'#475569'};cursor:pointer">${label}</button>`).join('');
+  const buckets = [
+    ['in_country','Domestic','#15803d'], ['eu','EU/EEA','#2563eb'], ['external','External','#b91c1c']
+  ];
+  const cards = buckets.map(([key,label,colour]) => {
+    const providers = gains[key] ?? [];
+    const maximum = Math.max(1, ...providers.flatMap(provider => [provider.before,provider.after]));
+    const rows = providers.map((provider,index) =>
+      `<div onclick="showProviderDetails('${technology}','${key}',${index})" style="padding:3px 0;cursor:pointer">
+        <div style="display:flex;gap:5px"><span style="color:#94a3b8">${index+1}</span><span>${toFlagEmoji(provider.cc)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${provider.name}</span><strong>${provider.before}→${provider.after}</strong></div>
+        <div style="height:3px;background:#e2e8f0;margin:2px 0 1px 14px"><div style="height:100%;width:${provider.before/maximum*100}%;background:#94a3b8"></div></div>
+        <div style="height:3px;background:#e2e8f0;margin-left:14px"><div style="height:100%;width:${provider.after/maximum*100}%;background:${colour}"></div></div>
+      </div>`).join('') || '<small style="color:#94a3b8">No increase</small>';
+    return `<div style="min-width:0;background:#f8fafc;border-radius:6px;padding:6px 8px"><strong style="font-size:11px;text-transform:uppercase;color:#64748b">${label}</strong>${rows}</div>`;
+  }).join('');
+  return `<div style="margin-top:11px;padding-top:10px;border-top:1px solid #cbd5e1"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span style="font-size:15px;font-weight:600" title="Only municipalities with a named provider in both snapshots are compared">Provider Migrations</span><div class="provider-tech-controls" style="display:flex;gap:6px">${techButtons}</div></div><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin-top:8px">${cards}</div></div>`;
+}
+
+function setChangeTechnology(technology) {
+  if (S.eval?.id === 'hosting' && S.evalVariants?.hosting?.source !== technology) {
+    setVariantOption('source', technology);
+  } else {
+    renderChangeStats();
+  }
+}
+
+function showProviderDetails(technology, bucket, index) {
+  const provider = (TL.changeStats?.provider_gains?.[technology]?.[bucket] ?? [])[index];
+  if (!provider) return;
+  TL.providerDetail = {technology,bucket,provider};
+  renderChangeStats();
+}
+
+function providerDetailHtml(detail) {
+  const {technology,bucket,provider} = detail;
+  const rows = provider.countries.map(row => `<div style="display:flex;gap:7px;padding:4px 0;border-top:1px solid #e2e8f0">
+    <span>${countryFlag(row.country)}</span><strong style="flex:1">${countryName(row.country)}</strong>
+    <span>${row.before}→${row.after}</span>${row.within_category ? `<span style="color:#0891b2">${row.within_category} same-category</span>` : ''}
+  </div>`).join('') || '<div style="color:#64748b">No country-level changes.</div>';
+  return `<div style="display:flex;gap:8px;align-items:center;margin-bottom:5px"><button onclick="TL.providerDetail=null;renderChangeStats()" style="border:0;background:none;cursor:pointer;color:#154194">← Back</button>
+    <strong>${toFlagEmoji(provider.cc)} ${provider.name}</strong><span style="color:#64748b">${bucket.replace('_',' ')} · ${technology}</span></div>${rows}`;
+}
+
+function setProviderReportMode(mode) {
+  TL.providerReportMode = mode;
+  if (mode !== 'services') TL.providerServiceCountry = null;
+  renderChangeStats();
+}
+
+function showProviderCountryServices(country) {
+  TL.providerServiceCountry = country;
+  TL.providerReportMode = 'services';
+  renderChangeStats();
+}
+
+function setProviderReportTech(technology) {
+  TL.providerReportTech = technology;
+  TL.providerReportIndex = 0;
+  renderChangeStats();
+}
+
+function providerLeaderCell(row, colour) {
+  if (!row) return '<span style="color:#94a3b8">—</span>';
+  return `<div style="min-width:0"><div style="display:flex;gap:7px;align-items:baseline;min-width:0"><span>${toFlagEmoji(row.cc)}</span><span class="provider-country-name" style="flex:1">${row.name}</span><span class="provider-number">${row.count.toLocaleString()}/${row.total.toLocaleString()} · ${row.share}%</span></div>
+    <div style="height:3px;background:#e2e8f0;margin-top:2px"><div style="height:100%;width:${row.share}%;background:${colour}"></div></div></div>`;
+}
+
+function providerCountryReportHtml(report) {
+  const rows = orderedCountryEntries(report?.countries).map(group => `${group.region?`<div class="provider-region-row">${group.region}</div>`:''}${group.entries.map(([country,data]) =>
+    `<div class="provider-country-row"><button class="provider-country-link provider-country-name" onclick="showProviderCountryServices('${country}')" title="Show this country's top five operators">${countryFlag(country)} ${countryName(country)}</button>${providerLeaderCell(data.web,'#2563eb')}${providerLeaderCell(data.mail,'#7c3aed')}${providerLeaderCell(data.dns,'#0891b2')}</div>`).join('')}`).join('');
+  return `${countryGroupingToolbar()}<div class="provider-scroll"><div class="provider-country-table"><div class="provider-country-head"><span>Country</span><span>Web</span><span>Mail</span><span>DNS</span></div>${rows}</div></div>`;
+}
+
+function providerLeaderChangeCell(row) {
+  if (!row) return '<span style="color:#94a3b8">—</span>';
+  const previous = row.previous;
+  const changed = row.leader_changed;
+  const before = previous ? `${toFlagEmoji(previous.cc)} ${previous.name}` : '—';
+  const delta = previous ? Math.round((row.share - previous.share) * 10) / 10 : null;
+  return `<div style="min-width:0;padding:5px 7px;background:${changed?'#fff7ed':'transparent'};border-left:3px solid ${changed?'#f97316':'transparent'}">
+    <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#64748b">${before}</div>
+    <div style="display:flex;gap:6px;min-width:0"><span aria-hidden="true">→</span><span class="provider-country-name" style="flex:1">${toFlagEmoji(row.cc)} ${row.name}</span><span class="provider-number">${previous ? `${previous.share}% → ` : ''}${row.share}%${delta===null?'':` · ${formatChange(delta)} pp`}</span></div>
+    ${changed?'<div style="color:#c2410c;font-size:11.5px">Leader changed</div>':''}</div>`;
+}
+
+function providerChangesHtml(report) {
+  const technology = TL.providerReportTech;
+  const techButtons = [['web','🌐 Web'],['mail','✉ Mail'],['dns','◆ DNS']].map(([value,label]) => `<button class="provider-stat-button${technology===value?' active':''}" onclick="setProviderReportTech('${value}')" style="border:1px solid ${technology===value?'#154194':'#d7dee8'};border-radius:4px;padding:7px 16px;background:${technology===value?'#154194':'#fff'};color:${technology===value?'#fff':'#475569'};cursor:pointer">${label}</button>`).join('');
+  const rows = orderedCountryEntries(report?.countries).map(group => `${group.region?`<div class="provider-region-row">${group.region}</div>`:''}${group.entries.map(([country,data]) =>
+    `<div style="display:grid;grid-template-columns:150px minmax(360px,1fr);gap:12px;align-items:center;min-height:48px;border-top:1px solid #e8edf3"><span class="provider-country-name">${countryFlag(country)} ${countryName(country)}</span>${providerLeaderChangeCell(data[technology])}</div>`).join('')}`).join('');
+  return `<div class="provider-tech-controls" style="display:flex;gap:6px;margin:0 0 9px">${techButtons}</div><div style="color:#64748b;margin:0 0 7px">Top ${technology} operator and market share, ${report?.baseline ?? ''} → ${report?.date ?? ''}. Orange marks a new market leader.</div><div class="provider-scroll"><div style="min-width:540px"><div style="display:grid;grid-template-columns:150px minmax(360px,1fr);gap:12px;padding:4px 0 7px;color:#64748b;font-size:12px"><span>Country</span><span>${technology[0].toUpperCase()+technology.slice(1)} change</span></div>${rows}</div></div>`;
+}
+
+function providerServiceCell(service, ipv6=false) {
+  if (!service?.count) return '<span class="provider-service-value" style="color:#a3adb9">—</span>';
+  if (!ipv6) return `<span class="provider-service-value" title="${service.count.toLocaleString()} municipalities">${service.count.toLocaleString()}</span>`;
+  const ready = service.ipv6_ready > 0;
+  return `<span class="provider-service-value" title="${service.ipv6_ready.toLocaleString()} of ${service.count.toLocaleString()} municipalities are IPv6-ready" style="color:${ready?'#166534':'#9f1239'}">${ready?'✓':'×'} ${service.ipv6_pct}%</span>`;
+}
+
+function providerServicesHtml(report) {
+  const services = report?.services ?? {};
+  const selectedCountry = TL.providerServiceCountry;
+  const rowsData = selectedCountry ? services.countries?.[selectedCountry] ?? [] : services.overall ?? [];
+  const countryButtons = Object.keys(services.countries ?? {}).sort((a,b) => countryName(a).localeCompare(countryName(b))).map(country =>
+    `<button class="provider-stat-button${selectedCountry===country?' active':''}" onclick="TL.providerServiceCountry='${country}';renderChangeStats()" title="${countryName(country)}" style="flex:0 0 auto;border:1px solid ${selectedCountry===country?'#154194':'#d7dee8'};background:${selectedCountry===country?'#154194':'#fff'};color:${selectedCountry===country?'#fff':'#475569'};padding:5px 8px;border-radius:4px;cursor:pointer">${countryFlag(country)}</button>`).join('');
+  const rows = rowsData.map((operator,index) => `<div class="provider-service-row"><span class="provider-country-name"><span style="display:inline-block;width:24px;color:#94a3b8">${index+1}</span>${toFlagEmoji(operator.cc)} ${operator.name}</span>${providerServiceCell(operator.services.web)}${providerServiceCell(operator.services.web,true)}${providerServiceCell(operator.services.mail)}${providerServiceCell(operator.services.mail,true)}${providerServiceCell(operator.services.dns)}${providerServiceCell(operator.services.dns,true)}</div>`).join('');
+  return `<div style="display:flex;gap:5px;overflow-x:auto;padding:2px 0 9px"><button class="provider-stat-button${!selectedCountry?' active':''}" onclick="TL.providerServiceCountry=null;renderChangeStats()" style="flex:0 0 auto;border:1px solid ${!selectedCountry?'#154194':'#d7dee8'};background:${!selectedCountry?'#154194':'#fff'};color:${!selectedCountry?'#fff':'#475569'};padding:5px 9px;border-radius:4px;cursor:pointer">Europe · Top 20</button>${countryButtons}</div>
+    <div style="color:#64748b;margin-bottom:7px">${selectedCountry?`${countryFlag(selectedCountry)} ${countryName(selectedCountry)} · Top 5 operators`:'Ranked by presence across countries, then municipalities'}</div>
+    <div class="provider-scroll"><div class="provider-service-card provider-service-table"><div class="provider-service-groups"><span></span><span style="grid-column:2/4">Web</span><span style="grid-column:4/6">Mail</span><span style="grid-column:6/8">DNS</span></div><div class="provider-service-head"><span style="text-align:left">Operator</span><span>Municipalities</span><span>IPv6</span><span>Municipalities</span><span>IPv6</span><span>Municipalities</span><span>IPv6</span></div>${rows}</div></div>`;
+}
+
+function providerPenetrationHtml(report) {
+  const technology = TL.providerReportTech;
+  const providers = report?.overall?.[technology] ?? [];
+  const selected = providers[Math.min(TL.providerReportIndex, Math.max(0,providers.length-1))];
+  const techButtons = [['web','🌐 Web'],['mail','✉ Mail'],['dns','◆ DNS']].map(([value,label]) => `<button class="provider-stat-button${technology===value?' active':''}" onclick="setProviderReportTech('${value}')" style="border:1px solid ${technology===value?'#154194':'#d7dee8'};border-radius:4px;padding:7px 16px;background:${technology===value?'#154194':'#fff'};color:${technology===value?'#fff':'#475569'};cursor:pointer">${label}</button>`).join('');
+  const providerMark = provider => {
+    const initials = provider.name.split(/\s+/).filter(Boolean).slice(0,2).map(word => word[0]).join('').toUpperCase();
+    let hash = 0; for (const char of provider.name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return `<span style="display:inline-flex;width:24px;height:24px;align-items:center;justify-content:center;background:hsl(${hash%360} 42% 38%);color:#fff;font-size:9px;font-weight:700">${initials}</span>`;
+  };
+  const providerButtons = providers.map((provider,index) => `<button class="provider-stat-button" onclick="TL.providerReportIndex=${index};renderChangeStats()" title="Present in ${provider.country_count} of ${provider.country_total} measured countries" style="display:grid;grid-template-columns:24px 1fr auto;gap:7px;align-items:center;min-width:0;text-align:left;border:1px solid ${index===TL.providerReportIndex?'#154194':'#dfe5ec'};border-radius:4px;padding:7px 8px;background:${index===TL.providerReportIndex?'#eef3f9':'#fff'};color:#334155;cursor:pointer">${providerMark(provider)}<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${toFlagEmoji(provider.cc)} ${provider.name}</span><span class="provider-number">${provider.country_count}/${provider.country_total}</span></button>`).join('');
+  const countryRows = Object.keys(report?.countries ?? {}).map(country => {
+    const data = selected?.countries?.[country];
+    return {country, count:data?.count ?? 0, total:data?.total ?? report.countries[country]?.[technology]?.total ?? 0, share:data?.share ?? 0};
+  }).filter(row => row.total);
+  const rowsByCountry = Object.fromEntries(countryRows.map(row => [row.country,row]));
+  const rows = orderedCountryEntries(rowsByCountry).map(group => `${group.region?`<div class="provider-region-row">${group.region}</div>`:''}${group.entries.map(([,row]) =>
+    `<div class="provider-penetration-row"><span class="provider-country-name">${countryFlag(row.country)} ${countryName(row.country)}</span>
+      <div style="height:7px;background:#e2e8f0"><div style="height:100%;width:${row.share}%;background:#154194"></div></div><span class="provider-number" style="text-align:right">${row.count.toLocaleString()}/${row.total.toLocaleString()} · ${row.share}%</span></div>`).join('')}`).join('');
+  const totals = report?.overall_totals?.[technology] ?? {};
+  return `${countryGroupingToolbar()}<div class="provider-tech-controls" style="display:flex;gap:6px;margin:8px 0 10px">${techButtons}</div><div style="color:#64748b;margin-bottom:6px">Top providers by presence across measured countries</div><div class="provider-legend" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:6px">${providerButtons}</div>
+    <div style="color:#64748b;margin:8px 0 4px;font-size:12.5px">Municipalities — selected top 10: ${(totals.top10 ?? 0).toLocaleString()} · all others/unattributed: ${(totals.other ?? 0).toLocaleString()} · total: ${(totals.total ?? 0).toLocaleString()}</div><div class="provider-scroll"><div class="provider-penetration-table">${rows}</div></div>`;
+}
+
+function providerReportHtml(ranking) {
+  if (ranking.mode === 'provider_changes') {
+    return `<div class="provider-report-header" style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:7px"><div><span style="font-size:16px;font-weight:600">Provider changes</span></div><button onclick="toggleChangeStats(false)" aria-label="Close" style="border:0;background:none;font-size:18px;cursor:pointer;color:#64748b">×</button></div>${providerChangesHtml(ranking.report)}`;
+  }
+  const mode = TL.providerReportMode;
+  const controls = [['countries','Top-1s'],['penetration','Internationals'],['services','Service Comparison']].map(([value,label]) =>
+    `<button class="provider-stat-button${mode===value?' active':''}" onclick="setProviderReportMode('${value}')" style="border:1px solid ${mode===value?'#154194':'#d7dee8'};border-radius:4px;padding:6px 12px;background:${mode===value?'#154194':'#fff'};color:${mode===value?'#fff':'#475569'};cursor:pointer">${label}</button>`).join('');
+  const body = mode === 'penetration' ? providerPenetrationHtml(ranking.report)
+    : mode === 'services' ? providerServicesHtml(ranking.report)
+    : providerCountryReportHtml(ranking.report);
+  return `<div class="provider-report-header" style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:7px"><div><span style="font-size:16px;font-weight:600">Provider statistics</span> <small style="color:#64748b">${ranking.report?.date ?? ''}</small></div><div class="provider-report-controls" style="display:flex;gap:5px">${controls}</div>
+    <button onclick="toggleChangeStats(false)" aria-label="Close" style="border:0;background:none;font-size:18px;cursor:pointer;color:#64748b">×</button></div>${body}`;
+}
+
+function renderChangeStats() {
+  const button = document.getElementById('timeline-top-changes');
+  const panel = document.getElementById('change-stats-panel');
+  if (!button || !panel) return;
+  const ranking = (TL.compare || S.eval?.id === 'providers' || S.eval?.id === 'hosting') ? currentChangeRanking() : null;
+  button.style.display = ranking ? 'inline-block' : 'none';
+  button.style.background = TL.statsOpen && ranking ? '#154194' : '#fff';
+  button.style.color = TL.statsOpen && ranking ? '#fff' : '#154194';
+  if (!ranking || !TL.statsOpen) { panel.style.display = 'none'; return; }
+  const activeTechnology = ranking.field.startsWith('web') ? 'web'
+    : ranking.field.startsWith('mail') ? 'mail'
+    : ranking.field.startsWith('dns') ? 'dns' : ranking.field;
+  if (TL.providerDetail?.technology !== activeTechnology) TL.providerDetail = null;
+  if (TL.providerDetail) {
+    panel.innerHTML = providerDetailHtml(TL.providerDetail);
+    panel.style.display = 'block';
+    return;
+  }
+  const metric = ranking.field.replaceAll('_',' ');
+  if (ranking.mode === 'provider_report' || ranking.mode === 'provider_changes') {
+    panel.innerHTML = providerReportHtml(ranking);
+    panel.style.display = 'block';
+    return;
+  }
+  const rows = ranking.rows.map((row,index) => `<div title="${row.conversion_pct}% of prior external; ${row.to_external ?? 0} reverse moves" style="display:flex;gap:7px;align-items:center;padding:3px 0;border-top:${index ? '1px solid #e2e8f0' : '0'}">
+    <span style="width:15px;color:#94a3b8">${index+1}</span><span>${countryFlag(row.country)}</span>
+    <strong style="flex:1">${countryName(row.country)}</strong><span style="color:#64748b">${row.to_in_country ?? 0} domestic / ${row.to_eu ?? 0} EU</span>
+    <strong style="color:#15803d">+${row.external_to_inside}</strong>
+  </div>`).join('') || '<div style="color:#64748b">No improvements.</div>';
+  panel.innerHTML = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:6px">
+    <div><strong>Top improvements</strong> <small style="color:#64748b">outside → EU/EEA · ${metric}</small></div>
+    <button onclick="toggleChangeStats(false)" aria-label="Close" style="border:0;background:none;font-size:18px;cursor:pointer;color:#64748b">×</button>
+  </div>${rows}${providerGainHtml(ranking.field)}`;
+  panel.style.display = 'block';
+}
+
+function toggleChangeStats(force) {
+  const opening = typeof force === 'boolean' ? force : !TL.statsOpen;
+  if (opening && !TL.compare && (S.eval?.id === 'hosting' || S.eval?.id === 'providers')) {
+    TL.providerReportTech = S.evalVariants?.[S.eval.id]?.source ?? 'web';
+    TL.providerReportIndex = 0;
+  }
+  TL.statsOpen = opening;
+  if (!TL.statsOpen) TL.providerDetail = null;
+  renderChangeStats();
+}
+
+const COUNTRY_NAMES = {
+  AT:'Austria',BE:'Belgium',BG:'Bulgaria',CY:'Cyprus',CZ:'Czechia',
+  DE:'Germany',DK:'Denmark',EE:'Estonia',EL:'Greece',ES:'Spain',
+  FI:'Finland',FR:'France',HR:'Croatia',HU:'Hungary',IE:'Ireland',
+  IS:'Iceland',IT:'Italy',LI:'Liechtenstein',LT:'Lithuania',LU:'Luxembourg',
+  LV:'Latvia',MK:'North Macedonia',MT:'Malta',NL:'Netherlands',NO:'Norway',
+  PL:'Poland',PT:'Portugal',RO:'Romania',RS:'Serbia',SE:'Sweden',
+  SI:'Slovenia',SK:'Slovakia',
+};
+const COUNTRY_FLAGS = {
+  AT:'🇦🇹',BE:'🇧🇪',BG:'🇧🇬',CY:'🇨🇾',CZ:'🇨🇿',DE:'🇩🇪',DK:'🇩🇰',EE:'🇪🇪',
+  EL:'🇬🇷',ES:'🇪🇸',FI:'🇫🇮',FR:'🇫🇷',HR:'🇭🇷',HU:'🇭🇺',IE:'🇮🇪',IS:'🇮🇸',
+  IT:'🇮🇹',LI:'🇱🇮',LT:'🇱🇹',LU:'🇱🇺',LV:'🇱🇻',MK:'🇲🇰',MT:'🇲🇹',NL:'🇳🇱',
+  NO:'🇳🇴',PL:'🇵🇱',PT:'🇵🇹',RO:'🇷🇴',RS:'🇷🇸',SE:'🇸🇪',SI:'🇸🇮',SK:'🇸🇰',
+};
+const CC_LABEL    = cc => cc === 'EL' ? 'GR' : cc;
+const countryName = cc => COUNTRY_NAMES[cc] || cc;
+const countryFlag  = cc => COUNTRY_FLAGS[cc] || '';
+const toFlagEmoji  = cc => (cc && cc.length === 2)
+  ? String.fromCodePoint(0x1F1E6 + cc.toUpperCase().charCodeAt(0) - 65)
+  + String.fromCodePoint(0x1F1E6 + cc.toUpperCase().charCodeAt(1) - 65)
+  : '';
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// 'world' → 'country' (subdiv outlines visible) → 'subdiv' (municipalities visible)
+// ═══════════════════════════════════════════════════════════════
+const S = {
+  level:       'world',   // 'world' | 'country' | 'subdiv'
+  country:     null,
+  subdivId:    null,      // NUTS2 or NUTS3 ID depending on subdivLevel
+  subdivLevel: 'lau',     // 'lau' | 'nuts2' | 'nuts3' — default to municipality layer
+  subdivDomain: null,     // [0, maxVal] — dynamic, recomputed per country per eval
+  eval:        null,
+  evalVariants: {},       // { eval_id: { group_id: option_id } } — active variant per eval
+  infoPinned:  false,
+  evalCache:   {},
+  rawCache:    {},
+  geoCache:    {},
+  highlightedProvider: null,   // currently selected provider name
+  providerColors:      {},     // cc+source → { providerName: color }
+  pinnedMuniLayer:     null,   // Leaflet layer of the currently pinned municipality
+};
+
+// ═══════════════════════════════════════════════════════════════
+// MAP + PANES
+// ═══════════════════════════════════════════════════════════════
+const map = L.map('map', {
+  center:[54,13], zoom:5,
+  zoomControl:false, preferCanvas:true,
+  minZoom:3, maxZoom:17,
+});
+L.control.zoom({ position:'bottomright' }).addTo(map);
+
+L.maplibreGL({
+  style: 'https://tiles.openfreemap.org/styles/positron',
+}).addTo(map);
+map.attributionControl.addAttribution('© EuroGeographics for the administrative boundaries | municipal website/email metadata: <a class="wikidata-attribution" href="https://www.wikidata.org/" target="_blank" rel="noopener" title="Municipality website and email metadata from Wikidata">Wikidata</a>');
+
+// Custom pane for subdiv borders — sits above the municipality canvas (overlayPane=400)
+map.createPane('subdivPane');
+map.getPane('subdivPane').style.zIndex = 450;
+
+// At subdiv level, subdivPane has pointer-events:none so muni canvas hover works.
+// Region switching is handled here: clicks that miss municipalities reach the map.
+map.on('click', function(e) {
+  if (S.level !== 'subdiv' || !subdivLayer) return;
+  // Find the subdiv region whose bounding box contains the click point.
+  // Pick the smallest bbox (most specific) to handle overlapping bounds.
+  let best = null, bestArea = Infinity;
+  subdivLayer.eachLayer(l => {
+    const b = l.getBounds();
+    if (!b.contains(e.latlng)) return;
+    const area = (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest());
+    if (area < bestArea) { bestArea = area; best = l; }
+  });
+  if (!best) return;
+  const nid = best.feature.properties.NUTS_ID;
+  if (nid !== S.subdivId) enterSubdiv(nid, best.feature.properties, subdivLayer._agg ?? {});
+});
+
+// ═══════════════════════════════════════════════════════════════
+// LAYER HANDLES
+// ═══════════════════════════════════════════════════════════════
+let countryLayer   = null;
+let subdivLayer    = null;
+let subdivRenderer = null;   // SVG renderer for subdivLayer — must be removed separately
+let muniLayer      = null;
+let muniRenderer   = null;   // Canvas renderer for muniLayer — must be removed separately
+
+// Navigation sequence counter — incremented on every navigation start.
+// Async functions check this after each await to abort if navigation changed.
+let _navSeq = 0;
+
+function removeMuniLayer() {
+  if (muniLayer)    { map.removeLayer(muniLayer);    muniLayer    = null; }
+  if (muniRenderer) { map.removeLayer(muniRenderer); muniRenderer = null; }
+  S.pinnedMuniLayer = null;
+}
+function removeSubdivLayer() {
+  if (subdivLayer)    { map.removeLayer(subdivLayer);    subdivLayer    = null; }
+  if (subdivRenderer) { map.removeLayer(subdivRenderer); subdivRenderer = null; }
+}
+
+function setSubdivInteractive(on) {
+  // Must target the individual SVG <path> elements, not the pane <div>.
+  // pointer-events:none on a parent div still allows SVG children to receive events.
+  subdivLayer?.eachLayer(l => {
+    if (l._path) l._path.style.pointerEvents = on ? '' : 'none';
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PROVIDER PALETTE
+// ═══════════════════════════════════════════════════════════════
+const PROVIDER_PALETTE = [
+  '#e63946','#2a9d8f','#f4a261','#457b9d','#e9c46a',
+  '#6d6875','#a8dadc','#84a98c','#c77dff','#4cc9f0',
+];
+
+// ═══════════════════════════════════════════════════════════════
+// COLOUR UTILITIES
+// ═══════════════════════════════════════════════════════════════
+function lerpHex(c1, c2, t) {
+  const h = c => [parseInt(c.slice(1,3),16), parseInt(c.slice(3,5),16), parseInt(c.slice(5,7),16)];
+  const [r1,g1,b1] = h(c1), [r2,g2,b2] = h(c2);
+  return '#' + [r1+(r2-r1)*t, g1+(g2-g1)*t, b1+(b2-b1)*t]
+    .map(x => Math.round(x).toString(16).padStart(2,'0')).join('');
+}
+
+function scaleColor(value, stops, domain) {
+  if (value === null || value === undefined) return null;
+  let v = Number(value);
+  if (domain) {
+    const [dMin, dMax] = domain;
+    v = dMax > dMin ? Math.max(0, Math.min(100, (v - dMin) / (dMax - dMin) * 100)) : 0;
+  }
+  v = Math.max(stops[0][0], Math.min(stops[stops.length-1][0], v));
+  for (let i = stops.length - 2; i >= 0; i--) {
+    if (v >= stops[i][0]) {
+      const t = (v - stops[i][0]) / (stops[i+1][0] - stops[i][0]);
+      return lerpHex(stops[i][1], stops[i+1][1], t);
+    }
+  }
+  return stops[0][1];
+}
+
+function fmtChoroplethLabel(tpl, row, valueField) {
+  const fmtNum = v => (typeof v === 'number') ? v.toLocaleString() : (v ?? '—');
+  const raw = row[valueField];
+  return (tpl || '{value}')
+    .replace('{pct}',      fmtNum(row.pct))
+    .replace('{value}',    fmtNum(raw))
+    .replace('{positive}', fmtNum(row.positive))
+    .replace('{total}',    fmtNum(row.total))
+    .replace(/\{(\w+)\}/g, (_, f) => fmtNum(row[f]));
+}
+
+function fmtPop(n) {
+  if (!n) return '';
+  return Number(n).toLocaleString('de-DE');
+}
+
+function fmtAreaM2(m2) {
+  const km2 = Number(m2) / 1e6;
+  if (!Number.isFinite(km2) || km2 <= 0) return '';
+  return `${km2.toLocaleString('en-US', { maximumFractionDigits: km2 >= 100 ? 0 : 2 })} km²`;
+}
+
+function degurbaLabel(code) {
+  return ({ '1': 'City', '2': 'Town / suburb', '3': 'Rural area' })[String(code)] || String(code);
+}
+
+function muniColor(evalMeta, evalRow) {
+  if (!evalMeta?.municipality) return '#94a3b8';
+  if (TL.compare) {
+    return municipalityChange(evalMeta, evalRow).colour;
+  }
+  // Provider mode: use dynamic palette
+  if (evalMeta._providerMode) {
+    const vf  = evalMeta.municipality.valueField;
+    const val = evalRow?.[vf];
+    if (!val) return '#e2e8f0';
+    const cc     = S.country;
+    const source = S.evalVariants?.[evalMeta.id]?.source ?? 'web';
+    const key    = `${cc}_${source}`;
+    const colors = S.providerColors[key] ?? {};
+    // Highlight mode: dim non-selected
+    if (S.highlightedProvider) {
+      return val === S.highlightedProvider ? (colors[val] ?? '#64748b') : '#e2e8f0';
+    }
+    return colors[val] ?? '#94a3b8';
+  }
+  const cm = evalMeta.municipality.colorMap;
+  if (!evalRow) return cm['null'] ?? '#94a3b8';
+  const val = evalRow[evalMeta.municipality.valueField];
+  return cm[String(val)] ?? cm['null'] ?? '#94a3b8';
+}
+
+// Merge active variant overrides into eval meta for rendering.
+// Non-variant evals are returned unchanged.
+function resolveEvalMeta(evalMeta) {
+  if (!evalMeta?.variantGroups) return evalMeta;
+  const selected = S.evalVariants[evalMeta.id] ?? {};
+
+  function groupActive(g) {
+    if (!g.showWhen) return true;
+    return Object.entries(g.showWhen).every(([gid, val]) =>
+      (selected[gid] ?? evalMeta.variantGroups.find(x => x.id === gid)?.options[0].id) === val
+    );
+  }
+
+  const key = evalMeta.variantGroups
+    .filter(groupActive)
+    .map(g => (g.showAtLevels && !g.showAtLevels.includes(S.level)) ? g.options[0].id : (selected[g.id] ?? g.options[0].id))
+    .join('_');
+  const v = evalMeta.variants?.[key] ?? {};
+  return {
+    ...evalMeta,
+    choropleth:   { ...evalMeta.choropleth,   ...v.choropleth   },
+    municipality: { ...evalMeta.municipality, ...v.municipality },
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DATA FETCHING
+// ═══════════════════════════════════════════════════════════════
+async function fetchJSON(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
+  return r.json();
+}
+async function fetchText(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${url}`);
+  return r.text();
+}
+async function getGeo(key) {
+  if (!S.geoCache[key]) S.geoCache[key] = await fetchJSON(BASE + key);
+  return S.geoCache[key];
+}
+async function getEvalAgg(evalId, level) {
+  const raw = S.rawCache[evalId] ??= {};
+  if (!(level in raw)) {
+    try { raw[level] = await fetchJSON(`${EVALS}${evalId}/${level}.json`); }
+    catch { raw[level] = {}; }
+  }
+  const cache = S.evalCache[evalId] ??= {};
+  const cacheKey = timelineCacheKey();
+  if (!cache[level] || cache[`${level}__date`] !== cacheKey) {
+    const data = resolveAggregateTile(raw[level]);
+    // Country aggregates already contain percentages. Derive them for regions.
+    if (evalId === 'hosting' && level !== 'country') {
+      const prefixes = ['web_loc','web_org','dns_loc','dns_org',
+        'mail_any_loc','mail_any_org','mail_mx_loc','mail_mx_org','mail_spf_loc','mail_spf_org'];
+      for (const row of Object.values(data)) {
+        for (const prefix of prefixes) {
+          if (TL.compare) {
+            const before = row.__baseline ?? {}, after = row.__current ?? {};
+            const beforeTotal = before[`${prefix}_total`], afterTotal = after[`${prefix}_total`];
+            if (beforeTotal && afterTotal) {
+              row[`${prefix}_pct_incountry`] = Math.round(
+                (after[`${prefix}_in_country`] / afterTotal - before[`${prefix}_in_country`] / beforeTotal) * 1000
+              ) / 10;
+              row[`${prefix}_pct_external`] = Math.round(
+                (after[`${prefix}_external`] / afterTotal - before[`${prefix}_external`] / beforeTotal) * 1000
+              ) / 10;
+            }
+          } else {
+            const total = row[`${prefix}_total`];
+            if (total) {
+              row[`${prefix}_pct_incountry`] = Math.round(row[`${prefix}_in_country`] / total * 1000) / 10;
+              row[`${prefix}_pct_external`] = Math.round(row[`${prefix}_external`] / total * 1000) / 10;
+            }
+          }
+        }
+      }
+    }
+    cache[level] = data;
+    cache[`${level}__date`] = cacheKey;
+  }
+  return cache[level];
+}
+async function getEvalMunis(evalId, nutsId) {
+  const raw = S.rawCache[evalId] ??= {};
+  const key = `munis_nuts3_${nutsId}`;
+  if (!(key in raw)) {
+    const path = S.eval?.muniDataPath ?? 'munis_nuts3';
+    try { raw[key] = await fetchJSON(`${EVALS}${evalId}/${path}/${nutsId}.json`); }
+    catch { raw[key] = {}; }
+  }
+  const cache = S.evalCache[evalId] ??= {};
+  const cacheKey = timelineCacheKey();
+  if (!cache[key] || cache[`${key}__date`] !== cacheKey) {
+    cache[key] = resolveMunicipalityTile(raw[key]);
+    cache[`${key}__date`] = cacheKey;
+  }
+  return cache[key];
+}
+// ═══════════════════════════════════════════════════════════════
+// PROVIDER COLORS
+// ═══════════════════════════════════════════════════════════════
+async function buildProviderColors(cc, source) {
+  const key = `${cc}_${source}`;
+  if (S.providerColors[key]) return S.providerColors[key];
+  const orgs = await loadDnsOrgs();
+  const top   = orgs?.[cc]?.[source] ?? [];
+  const map_  = {};
+  top.forEach((entry, i) => {
+    if (entry.asn !== 'other' && i < PROVIDER_PALETTE.length)
+      map_[entry.name] = PROVIDER_PALETTE[i];
+  });
+  S.providerColors[key] = map_;
+  return map_;
+}
+
+async function ensureActiveProviderColors() {
+  if (!S.eval?._providerMode || !S.country) return;
+  const src = S.evalVariants?.[S.eval.id]?.source ?? 'web';
+  await buildProviderColors(S.country, src);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// COUNTRY LAYER
+// ═══════════════════════════════════════════════════════════════
+async function buildCountryLayer(evalMeta) {
+  const geo = await getGeo('countries.geojson');
+  const agg = evalMeta ? await getEvalAgg(evalMeta.id, 'country') : {};
+
+  return L.geoJSON(geo, {
+    style: feat => countryStyle(feat.properties, agg),
+    onEachFeature: (feat, layer) => {
+      const props = feat.properties;
+      const cc = props.CNTR_CODE;
+      layer.bindTooltip(buildCountryTooltip(props, agg[cc]), { sticky:true, direction:'top', opacity:0.97 });
+      layer.on({
+        mouseover: e => {
+          e.target.bringToFront();
+          if (S.country !== cc) e.target.setStyle({ weight:3, color:'#1f2937', opacity:1 });
+          showInfo_country(props, resolveEvalMeta(S.eval), agg[cc]);
+          showCountryDonut(cc);
+        },
+        mouseout: e => {
+          if (S.country !== cc) countryLayer?.resetStyle(e.target);
+          if (S.level === 'world') unshowInfo();
+        },
+        click: e => { L.DomEvent.stopPropagation(e); _donutSticky = true; enterCountry(cc, props.has_data, agg); },
+      });
+    },
+  });
+}
+
+function countryStyle(props, agg) {
+  const cc = props.CNTR_CODE;
+  const isDimmed = S.country && S.country !== cc;
+  const isActive = S.country === cc;
+  const noDataFill = '#cbd5e1';
+  let fill = noDataFill;
+  if (props.has_data && S.eval) {
+    const row = agg?.[cc];
+    const re  = resolveEvalMeta(S.eval);
+    const val = row ? row[re.choropleth.valueField] : null;
+    if (val !== null) fill = TL.compare
+      ? scaleColor(val, CHANGE_SCALE, [-10,10])
+      : scaleColor(val, re.choropleth.colorScale, re.choropleth.domain) ?? noDataFill;
+  } else if (props.has_data) {
+    fill = '#9ec8e0';
+  }
+  return {
+    fillColor: fill, fillOpacity: isDimmed ? 0.25 : 0.72,
+    color: isActive ? '#154194' : '#fff', weight: isActive ? 2 : 0.7, opacity: 1,
+  };
+}
+
+function buildCountryTooltip(props, row) {
+  const cc = props.CNTR_CODE;
+  const name = `${countryFlag(cc)} ${countryName(cc)} (${CC_LABEL(cc)})`;
+  if (!S.eval || !row) return `<span class="tip-name">${name}</span>`;
+  const ch = resolveEvalMeta(S.eval).choropleth;
+  const value = TL.compare ? formatChange(row[ch.valueField], ch.valueField)
+    : fmtChoroplethLabel(ch.label, row, ch.valueField);
+  return `<span class="tip-name">${name}</span><br><span class="tip-val">${value}</span>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SUBDIVISION LAYER  (NUTS2 or NUTS3 — loaded when a country is selected)
+// ═══════════════════════════════════════════════════════════════
+async function buildSubdivLayer(cc, evalMeta) {
+  const geoKey = S.subdivLevel === 'nuts3' ? 'nuts3.geojson' : 'nuts2.geojson';
+  const geo = await getGeo(geoKey);
+  const agg = evalMeta ? await getEvalAgg(evalMeta.id, S.subdivLevel) : {};
+
+  const filtered = { type:'FeatureCollection',
+    features: geo.features.filter(f => f.properties.CNTR_CODE === cc) };
+  if (!filtered.features.length) return null;
+
+  // Dynamic colour domain for evals that define a separate subdivision field.
+  // For percentage-scale evals (ipv6, hosting) use null so raw 0-100 maps to full scale.
+  if (evalMeta?.choropleth.subdivValueField) {
+    const vf = evalMeta.choropleth.subdivValueField;
+    const vals = filtered.features
+      .map(f => agg[f.properties.NUTS_ID]?.[vf])
+      .filter(v => v !== null && v !== undefined && isFinite(v));
+    S.subdivDomain = vals.length ? [0, Math.max(...vals)] : null;
+  } else {
+    S.subdivDomain = null;
+  }
+
+  // Use a tracked SVG renderer in the high-z pane so it can be fully removed later
+  subdivRenderer = L.svg({ pane: 'subdivPane' });
+  const result = L.geoJSON(filtered, {
+    renderer: subdivRenderer,
+    style: feat => subdivStyle(feat.properties, agg),
+    onEachFeature: (feat, layer) => {
+      const props = feat.properties;
+      const nid   = props.NUTS_ID;
+      const row   = agg[nid];
+      layer.bindTooltip(buildSubdivTooltip(props, row), { sticky:true, direction:'top', opacity:0.97 });
+      layer.on({
+        mouseover: e => {
+          if (S.level === 'subdiv' || S.level === 'lau') return;
+          e.target.bringToFront();
+          if (S.subdivId !== nid) e.target.setStyle({ weight:2.5, color:'#1f2937', dashArray:null, opacity:1 });
+          showInfo_subdiv(props, evalMeta, row);
+        },
+        mouseout: e => {
+          if (S.level === 'subdiv' || S.level === 'lau') return;
+          if (S.subdivId !== nid) {
+            const sa = S.eval ? (S.evalCache[S.eval.id]?.[S.subdivLevel] ?? {}) : {};
+            e.target.setStyle(subdivStyle(feat.properties, sa));
+          }
+          if (S.level === 'country') unshowInfo();
+        },
+        click: e => { L.DomEvent.stopPropagation(e); enterSubdiv(nid, props, agg); },
+      });
+    },
+  });
+  result._agg = agg;  // expose for map-level click handler
+  return result;
+}
+
+function subdivStyle(props, agg) {
+  const nid = props.NUTS_ID;
+  const isActive = S.subdivId === nid;
+  const munisVisible = S.level === 'subdiv';
+  const isDimmed = munisVisible && S.subdivId !== nid;
+  const row = agg?.[nid];
+  const ch  = resolveEvalMeta(S.eval)?.choropleth;
+  const vf  = ch?.subdivValueField ?? ch?.valueField;
+  const val = (ch && row) ? row[vf] : null;
+  const fill = (ch && val !== null)
+    ? (TL.compare ? scaleColor(val, CHANGE_SCALE, [-10,10])
+                  : scaleColor(val, ch.colorScale, S.subdivDomain ?? ch.domain))
+    : 'transparent';
+
+  return {
+    fillColor:   fill,
+    // When municipalities are visible, reduce fill so borders are the focus
+    fillOpacity: isDimmed ? 0.05 : (munisVisible ? 0.12 : 0.3),
+    color:       isActive ? '#1f2937' : '#475569',
+    // Thicker, solid borders when municipalities are shown underneath
+    weight:      isActive ? 2.5 : (munisVisible ? 1.8 : 1),
+    opacity:     isDimmed ? 0.4 : 1,
+    dashArray:   isActive ? null : (munisVisible ? null : '5 4'),
+  };
+}
+
+function subdivDisplayName(props) {
+  return props.NAME_LATN || props.NAME || props.NUTS_ID;
+}
+
+function buildSubdivTooltip(props, row) {
+  const name = subdivDisplayName(props);
+  if (!S.eval || !row) return `<span class="tip-name">${name}</span>`;
+  const ch  = resolveEvalMeta(S.eval).choropleth;
+  const vf  = ch.subdivValueField ?? ch.valueField;
+  const lbl = ch.subdivLabel ?? ch.label;
+  const value = TL.compare ? formatChange(row[vf], vf) : fmtChoroplethLabel(lbl, row, vf);
+  return `<span class="tip-name">${name}</span><br><span class="tip-val">${value}</span>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MUNICIPALITY LAYERS
+// ═══════════════════════════════════════════════════════════════
+
+// Core: build a muni GeoJSON layer from a list of NUTS3 IDs
+async function _buildMuniLayerFromNuts3Ids(nuts3Ids, evalMeta) {
+  if (!nuts3Ids.length) return null;
+  const [geoResults, evalResults] = await Promise.all([
+    Promise.all(nuts3Ids.map(nid => getGeo(`munis_nuts3/${nid}.geojson`).catch(() => null))),
+    evalMeta
+      ? Promise.all(nuts3Ids.map(nid => getEvalMunis(evalMeta.id, nid)))
+      : Promise.resolve(nuts3Ids.map(() => ({}))),
+  ]);
+  const allFeatures = [];
+  const mergedEval  = {};
+  for (let i = 0; i < nuts3Ids.length; i++) {
+    if (geoResults[i]) allFeatures.push(...geoResults[i].features);
+    Object.assign(mergedEval, evalResults[i] || {});
+  }
+  if (!allFeatures.length) return null;
+
+  muniRenderer = L.canvas({ padding: 0.5 });
+  const layer = L.geoJSON({ type:'FeatureCollection', features:allFeatures }, {
+    renderer: muniRenderer,
+    style: feat => ({
+      fillColor: muniColor(resolveEvalMeta(S.eval), mergedEval[feat.properties.GISCO_ID]),
+      fillOpacity: 0.85, color: '#475569', weight: 0.4, opacity: 0.8,
+    }),
+    onEachFeature: (feat, layer) => {
+      const row = mergedEval[feat.properties.GISCO_ID];
+      const pop    = feat.properties.POP_2024;
+      const muniLabel = feat.properties.LAU_NAME_EN && feat.properties.LAU_NAME_EN !== feat.properties.LAU_NAME
+        ? `${feat.properties.LAU_NAME_EN} | ${feat.properties.LAU_NAME}`
+        : feat.properties.LAU_NAME;
+      function buildMuniTooltip() {
+        const re  = resolveEvalMeta(S.eval);
+        const vf  = re?.municipality?.valueField;
+        const val = vf ? (row?.[vf] ?? null) : null;
+        const change = municipalityChange(re, row);
+        const evalStr = TL.compare
+          ? `<br><span class="tip-val" style="color:${change.colour}">${change.label}: ${municipalityChangeValues(change)}</span>`
+          : (val !== null ? `<br><span class="tip-val">${val}</span>` : '');
+        const popStr = pop ? ` <span style="color:#94a3b8;font-size:10px">(${fmtPop(pop)})</span>` : '';
+        return `<span class="tip-name">${muniLabel}</span>${evalStr}${popStr}`;
+      }
+      layer.bindTooltip(buildMuniTooltip, { sticky:true, direction:'top', opacity:0.97 });
+      layer.on({
+        mouseover: e => {
+          const gid = feat.properties.GISCO_ID;
+          const freshColor = muniColor(resolveEvalMeta(S.eval), muniLayer?._evalData?.[gid]);
+          e.target.setStyle({ weight:1.8, color:'#154194', opacity:1, fillColor: freshColor, fillOpacity:0.85 });
+          showInfo_muni(feat.properties, resolveEvalMeta(S.eval), row);
+        },
+        mouseout: e => {
+          if (e.target === S.pinnedMuniLayer) return;
+          const gid = feat.properties.GISCO_ID;
+          e.target.setStyle({ fillColor: muniColor(resolveEvalMeta(S.eval), muniLayer?._evalData[gid]),
+                              fillOpacity:0.85, color:'#475569', weight:0.4, opacity:0.8 });
+        },
+        click: e => {
+          L.DomEvent.stopPropagation(e);
+          if (S.pinnedMuniLayer && S.pinnedMuniLayer !== e.target) {
+            const prevGid = S.pinnedMuniLayer.feature?.properties.GISCO_ID;
+            S.pinnedMuniLayer.setStyle({ fillColor: muniColor(resolveEvalMeta(S.eval), muniLayer?._evalData[prevGid]),
+                                         fillOpacity:0.85, color:'#475569', weight:0.4, opacity:0.8 });
+          }
+          S.pinnedMuniLayer = e.target;
+          const fc = e.target.options.fillColor;
+          e.target.setStyle({ weight:2.5, color:'#154194', opacity:1, fillColor: fc, fillOpacity:1.0 });
+          pinInfo_muni(feat.properties, resolveEvalMeta(S.eval), row);
+        },
+      });
+    },
+  });
+  layer._evalData = mergedEval;   // store for variant recoloring without refetch
+  return layer;
+}
+
+// NUTS2/3 subdivision click → load NUTS3 tiles for that region
+async function buildMuniLayerForSubdiv(subdivId, evalMeta) {
+  let nuts3Ids;
+  if (S.subdivLevel === 'nuts3') {
+    nuts3Ids = [subdivId];
+  } else {
+    const nuts3Geo = await getGeo('nuts3.geojson');
+    nuts3Ids = nuts3Geo.features
+      .filter(f => f.properties.NUTS_ID.startsWith(subdivId))
+      .map(f => f.properties.NUTS_ID);
+  }
+  return _buildMuniLayerFromNuts3Ids(nuts3Ids, evalMeta);
+}
+
+// LAU level → load ALL municipalities for a country at once
+async function buildMuniLayerForCountry(cc, evalMeta) {
+  const nuts3Geo = await getGeo('nuts3.geojson');
+  const nuts3Ids = nuts3Geo.features
+    .filter(f => f.properties.CNTR_CODE === cc)
+    .map(f => f.properties.NUTS_ID);
+  return _buildMuniLayerFromNuts3Ids(nuts3Ids, evalMeta);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATE TRANSITIONS
+// ═══════════════════════════════════════════════════════════════
+
+async function enterCountry(cc, hasData, agg) {
+  // Same country, same level — no-op
+  if (S.country === cc && S.level === 'country') return;
+  // Same country at subdiv/lau — go back to country level
+  if (S.country === cc && (S.level === 'subdiv' || S.level === 'lau')) { leaveSubdiv(); return; }
+
+  const seq = ++_navSeq;
+  showLoading(true, `Loading ${countryName(cc)}…`);
+
+  removeMuniLayer();
+  removeSubdivLayer();
+
+  S.country  = cc;
+  if (!TL.compare && (S.eval?.id === 'providers' || (S.eval?.id === 'hosting' && TL.statsOpen))) {
+    TL.statsOpen = true;
+    TL.providerServiceCountry = cc;
+    TL.providerReportMode = 'services';
+    renderChangeStats();
+  }
+  S.subdivId = null;
+  S.infoPinned = false;
+  _donutUserClosed = false;
+
+  refreshCountryStyles(agg);
+  countryLayer?.eachLayer(l => {
+    if (l.feature?.properties.CNTR_CODE === cc)
+      map.fitBounds(l.getBounds(), { padding:[60,50], maxZoom:9, animate:true, duration:0.6 });
+  });
+
+  await ensureActiveProviderColors();
+
+  if (S.subdivLevel === 'lau' && hasData) {
+    // LAU mode: skip intermediate layer, go straight to all municipalities
+    S.level = 'lau';
+    setBreadcrumb(cc, null);
+    showLoading(true, `Loading all municipalities for ${countryName(cc)}…`);
+    muniLayer = await buildMuniLayerForCountry(cc, resolveEvalMeta(S.eval));
+    if (_navSeq !== seq) { removeMuniLayer(); return; }
+    if (muniLayer) muniLayer.addTo(map);
+  } else {
+    S.level = 'country';
+    setBreadcrumb(cc, null);
+    if (hasData) {
+      subdivLayer = await buildSubdivLayer(cc, resolveEvalMeta(S.eval));
+      if (_navSeq !== seq) { removeSubdivLayer(); return; }
+      if (subdivLayer) subdivLayer.addTo(map);
+    }
+  }
+
+  updateNavBar();
+  renderVariantControls(S.eval);
+  renderLegend(resolveEvalMeta(S.eval));
+  showLoading(false);
+  const props = countryLayer?.getLayers()
+    .find(l => l.feature?.properties.CNTR_CODE === cc)?.feature?.properties
+    ?? { CNTR_CODE:cc, has_data:hasData };
+  if (_navSeq !== seq) return;
+  const cAgg = S.eval ? await getEvalAgg(S.eval.id, 'country') : {};
+  if (_navSeq !== seq) return;
+  showInfo_country(props, resolveEvalMeta(S.eval), cAgg[cc]);
+  updateInfoExtra();
+}
+
+async function enterSubdiv(sid, subdivProps, subdivAgg) {
+  const seq = ++_navSeq;
+  showLoading(true, `Loading ${subdivDisplayName(subdivProps)}…`);
+
+  S.level    = 'subdiv';
+  S.subdivId = sid;
+  S.infoPinned = false;
+  _donutUserClosed = false;
+
+  subdivLayer?.eachLayer(l => l.setStyle(subdivStyle(l.feature.properties, subdivAgg)));
+  subdivLayer?.eachLayer(l => {
+    if (l.feature?.properties.NUTS_ID === sid)
+      map.fitBounds(l.getBounds(), { padding:[60,50], maxZoom:13, animate:true, duration:0.5 });
+  });
+
+  setBreadcrumb(S.country, sid);
+  removeMuniLayer();
+  await ensureActiveProviderColors();
+  muniLayer = await buildMuniLayerForSubdiv(sid, resolveEvalMeta(S.eval));
+  if (_navSeq !== seq) { removeMuniLayer(); return; }
+  if (muniLayer) { muniLayer.addTo(map); subdivLayer?.bringToFront(); }
+  setSubdivInteractive(false);  // pass mouse events to muni canvas; region switch via map click
+
+  updateNavBar();
+  renderVariantControls(S.eval);
+  renderLegend(resolveEvalMeta(S.eval));
+  updateInfoExtra();
+  showLoading(false);
+  showInfo_subdiv(subdivProps, resolveEvalMeta(S.eval), subdivAgg?.[sid]);
+}
+
+// Leave subdiv OR lau → back to country level (or world for lau)
+function leaveSubdiv() {
+  ++_navSeq;
+  setSubdivInteractive(true);
+  removeMuniLayer();
+
+  if (S.level === 'lau') {
+    // LAU has no intermediate country view — go straight to world
+    removeSubdivLayer();
+    S.level        = 'world';
+    S.country      = null;
+    S.subdivId     = null;
+    S.subdivDomain = null;
+    S.infoPinned   = false;
+    const agg = S.eval ? (S.evalCache[S.eval.id]?.country ?? {}) : {};
+    refreshCountryStyles(agg);
+    map.flyTo([54,13], 5, { duration:0.7 });
+    setBreadcrumb(null, null);
+    updateNavBar();
+    renderVariantControls(S.eval);
+    renderLegend(resolveEvalMeta(S.eval));
+    updateInfoExtra();
+    hideInfo();
+    return;
+  }
+
+  S.level    = 'country';
+  S.subdivId = null;
+  S.infoPinned = false;
+
+  const agg = S.eval ? (S.evalCache[S.eval.id]?.[S.subdivLevel] ?? {}) : {};
+  subdivLayer?.eachLayer(l => l.setStyle(subdivStyle(l.feature.properties, agg)));
+  countryLayer?.eachLayer(l => {
+    if (l.feature?.properties.CNTR_CODE === S.country)
+      map.fitBounds(l.getBounds(), { padding:[60,50], maxZoom:9, animate:true, duration:0.6 });
+  });
+  setBreadcrumb(S.country, null);
+  updateNavBar();
+  renderVariantControls(S.eval);
+  renderLegend(resolveEvalMeta(S.eval));
+  updateInfoExtra();
+  const cAgg = S.eval ? (S.evalCache[S.eval.id]?.country ?? {}) : {};
+  const props = countryLayer?.getLayers()
+    .find(l => l.feature?.properties.CNTR_CODE === S.country)?.feature?.properties;
+  if (props) showInfo_country(props, resolveEvalMeta(S.eval), cAgg[S.country]);
+}
+
+function leaveCountry() {
+  ++_navSeq;
+  _donutSticky = false;
+  S.highlightedProvider = null;
+  removeMuniLayer();
+  removeSubdivLayer();
+  S.level        = 'world';
+  S.country      = null;
+  S.subdivId     = null;
+  S.subdivDomain = null;
+  S.infoPinned   = false;
+
+  const agg = S.eval ? (S.evalCache[S.eval.id]?.country ?? {}) : {};
+  refreshCountryStyles(agg);
+  map.flyTo([54,13], 5, { duration:0.7 });
+  setBreadcrumb(null, null);
+  updateNavBar();
+  renderVariantControls(S.eval);
+  renderLegend(resolveEvalMeta(S.eval));
+  updateInfoExtra();
+  hideInfo();
+}
+
+function goToWorld() { if (S.level !== 'world') leaveCountry(); }
+
+// Switch subdivision level (nuts2 / nuts3 / lau)
+async function setSubdivLevel(newLevel) {
+  if (S.subdivLevel === newLevel) return;
+  S.subdivLevel = newLevel;
+  saveVariantPrefs();
+  if (S.level === 'world') { updateNavBar(); return; }
+
+  const seq = ++_navSeq;
+
+  // Collapse to country-outline state first
+  removeMuniLayer();
+  removeSubdivLayer();
+  S.subdivId   = null;
+  S.infoPinned = false;
+
+  if (newLevel === 'lau') {
+    // Load all municipalities directly
+    if (S.country) {
+      S.level = 'lau';
+      setBreadcrumb(S.country, null);
+      showLoading(true, `Loading all municipalities for ${countryName(S.country)}…`);
+      await ensureActiveProviderColors();
+      muniLayer = await buildMuniLayerForCountry(S.country, resolveEvalMeta(S.eval));
+      if (_navSeq !== seq) { removeMuniLayer(); return; }
+      if (muniLayer) muniLayer.addTo(map);
+      setSubdivInteractive(false);
+      showLoading(false);
+    }
+  } else {
+    S.level = 'country';
+    setBreadcrumb(S.country, null);
+    const props = countryLayer?.getLayers()
+      .find(l => l.feature?.properties.CNTR_CODE === S.country)?.feature?.properties;
+    if (props?.has_data) {
+      showLoading(true, `Switching to ${newLevel.toUpperCase()}…`);
+      subdivLayer = await buildSubdivLayer(S.country, resolveEvalMeta(S.eval));
+      if (_navSeq !== seq) { removeSubdivLayer(); return; }
+      if (subdivLayer) subdivLayer.addTo(map);
+      showLoading(false);
+    }
+  }
+
+  updateNavBar();
+  renderVariantControls(S.eval);
+  renderLegend(resolveEvalMeta(S.eval));
+  updateInfoExtra();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NAVIGATION HELPERS
+// ═══════════════════════════════════════════════════════════════
+function navBack() {
+  if      (S.level === 'subdiv' || S.level === 'lau') leaveSubdiv();
+  else if (S.level === 'country') leaveCountry();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// VARIANT CONTROLS
+// ═══════════════════════════════════════════════════════════════
+const VARIANT_HINTS = {
+  // source
+  web:  'A/AAAA DNS resolution of the municipal apex domain — identifies the IP(s) and hosting ASN of the public website',
+  mail: 'MX record targets — hostnames and IPs of the mail exchangers responsible for receiving inbound SMTP',
+  dns:  'SOA primary nameserver (ns field) — identifies the authoritative DNS resolver for the municipal zone',
+  // protocol
+  any:  'Worst-case union of MX and SPF: if either inbound (MX) or outbound (SPF) routes outside the EU/EEA, the municipality is flagged as externally hosted',
+  mx:   'MX record only — geolocation and ASN of the inbound mail exchange host',
+  spf:  'SPF TXT record (include: / redirect= directives) — identifies the permitted outbound mail relay infrastructure',
+  // metric
+  loc:  'Physical geolocation of the server IP address (MaxMind GeoIP / RIPE GeoFeed) — where data physically resides',
+  org:  'Country of incorporation of the ASN operator (IANA/RIR registry) — where the organisation is legally established',
+  // view (hosting)
+  eu:        'Percentage of municipalities whose infrastructure is hosted anywhere within the EU/EEA (includes domestic)',
+  incountry: 'Percentage of municipalities whose infrastructure is hosted within their own country',
+  // view (providers)
+  emd:  'Herfindahl–Hirschman Index adjusted for market size (EMD score) — lower is more competitive, ≥0.18 is highly concentrated',
+  top5: 'Share of municipalities served by the five largest providers — higher means more concentration at the top',
+};
+
+function renderVariantControls(evalMeta) {
+  const el = document.getElementById('variant-controls');
+  if (!evalMeta?.variantGroups?.length) {
+    el.innerHTML = '';
+    el.classList.remove('visible');
+    return;
+  }
+  el.classList.add('visible');
+
+  const selected = S.evalVariants[evalMeta.id] ?? {};
+
+  function groupActive(g) {
+    if (g.showAtLevels && !g.showAtLevels.includes(S.level)) return false;
+    if (!g.showWhen) return true;
+    return Object.entries(g.showWhen).every(([gid, val]) =>
+      (selected[gid] ?? evalMeta.variantGroups.find(x => x.id === gid)?.options[0].id) === val
+    );
+  }
+
+  const activeGroups = evalMeta.variantGroups.filter(groupActive);
+  el.innerHTML = activeGroups.map(g => {
+    const activeId = selected[g.id] ?? g.options[0].id;
+    const btns = g.options.map(opt =>
+      `<button class="variant-btn${opt.id === activeId ? ' active' : ''}"
+         onclick="setVariantOption('${g.id}','${opt.id}')"
+         title="${VARIANT_HINTS[opt.id] || ''}">${opt.label}</button>`
+    ).join('');
+    const showLabel = g.id === 'source' || activeGroups.length > 1;
+    const groupLabel = g.id === 'source' ? 'Tech' : g.id === 'protocol' ? 'Mail' : g.id === 'metric' ? 'Measure' : 'View';
+    const label = showLabel ? `<div class="variant-group-label">${groupLabel}</div>` : '';
+    return `<div class="variant-group">${label}<div class="variant-btn-group">${btns}</div></div>`;
+  }).join('');
+}
+
+function saveVariantPrefs() {
+  try {
+    localStorage.setItem('muni_variants',   JSON.stringify(S.evalVariants));
+    localStorage.setItem('muni_subdivLevel', S.subdivLevel);
+  } catch {}
+}
+function loadVariantPrefs() {
+  try {
+    const saved = localStorage.getItem('muni_variants');
+    if (saved) Object.assign(S.evalVariants, JSON.parse(saved));
+    const lvl = localStorage.getItem('muni_subdivLevel');
+    if (lvl) S.subdivLevel = lvl;
+  } catch {}
+}
+
+function setVariantOption(groupId, optionId) {
+  if (!S.eval?.variantGroups) return;
+  (S.evalVariants[S.eval.id] ??= {})[groupId] = optionId;
+  saveVariantPrefs();
+
+  if (groupId === 'source') {
+    S.highlightedProvider = null;
+  }
+
+  renderVariantControls(S.eval);
+  renderLegend(resolveEvalMeta(S.eval));
+  renderChangeStats();
+
+  // Re-style country layer (data cached, just recolor)
+  const cAgg = S.eval ? (S.evalCache[S.eval.id]?.country ?? {}) : {};
+  refreshCountryStyles(cAgg);
+
+  // Re-style subdiv layer (data cached)
+  const sAgg = S.eval ? (S.evalCache[S.eval.id]?.[S.subdivLevel] ?? {}) : {};
+  subdivLayer?.eachLayer(l => l.setStyle(subdivStyle(l.feature.properties, sAgg)));
+
+  // Rebind country tooltips (they embedded the old valueField's label)
+  countryLayer?.eachLayer(l => {
+    const row = cAgg[l.feature.properties.CNTR_CODE];
+    l.bindTooltip(buildCountryTooltip(l.feature.properties, row),
+      { sticky:true, direction:'top', opacity:0.97 });
+  });
+  // Rebind subdiv tooltips
+  subdivLayer?.eachLayer(l => {
+    const nid = l.feature.properties.NUTS_ID;
+    l.bindTooltip(buildSubdivTooltip(l.feature.properties, sAgg[nid]),
+      { sticky:true, direction:'top', opacity:0.97 });
+  });
+
+  // Sync donut when any variant group changes
+  if (_donutCC) renderDonut(_donutCC, _donutRegionId);
+  else updateInfoExtra();
+
+  // Recolor municipality layer from cached _evalData — no network request
+  if (muniLayer?._evalData) {
+    const recolorMunis = () => {
+      const re = resolveEvalMeta(S.eval);
+      muniLayer.eachLayer(l => {
+        const gid = l.feature?.properties.GISCO_ID;
+        l.setStyle({ fillColor: muniColor(re, muniLayer._evalData[gid]),
+                     fillOpacity: 0.85, color: '#475569', weight: 0.4, opacity: 0.8 });
+      });
+      renderLegend(resolveEvalMeta(S.eval));
+    };
+    if (S.eval?._providerMode && S.country) {
+      const newSrc = S.evalVariants?.[S.eval.id]?.source ?? 'web';
+      buildProviderColors(S.country, newSrc).then(recolorMunis);
+    } else {
+      recolorMunis();
+    }
+  }
+}
+
+function updateNavBar() {
+  const back  = document.getElementById('nav-back');
+  const lbl   = document.getElementById('nav-back-label');
+  const lvlEl = document.getElementById('level-controls');
+
+  if (S.level === 'world') {
+    back.style.display  = 'none';
+    lvlEl.style.display = 'none';
+  } else {
+    back.style.display  = 'block';
+    lvlEl.style.display = 'block';
+    lbl.textContent = S.level === 'subdiv' ? `Back to ${countryName(S.country)}` : 'Back to Europe';
+    document.querySelectorAll('.level-btn')
+      .forEach(b => b.classList.toggle('active', b.dataset.level === S.subdivLevel));
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// MAP CLICK (background → go up one level)
+// ═══════════════════════════════════════════════════════════════
+map.on('click', () => {
+  if      (S.level === 'subdiv' || S.level === 'lau') leaveSubdiv();
+  else if (S.level === 'country') leaveCountry();
+});
+
+// ═══════════════════════════════════════════════════════════════
+// EVALUATION SWITCHING
+// ═══════════════════════════════════════════════════════════════
+async function selectEval(evalMeta) {
+  showLoading(true, `Switching to ${evalMeta.label}…`);
+  S.eval = evalMeta;
+  S.highlightedProvider = null;
+  _donutUserClosed = false;
+
+  const cAgg = await getEvalAgg(evalMeta.id, 'country');
+  const sAgg = S.subdivLevel !== 'lau' ? await getEvalAgg(evalMeta.id, S.subdivLevel) : {};
+
+  if (countryLayer) map.removeLayer(countryLayer);
+  countryLayer = await buildCountryLayer(evalMeta);
+  countryLayer.addTo(map);
+
+  if (subdivLayer) {
+    subdivLayer.eachLayer(l => l.setStyle(subdivStyle(l.feature.properties, sAgg)));
+    subdivLayer.eachLayer(l => {
+      const tip = buildSubdivTooltip(l.feature.properties, sAgg[l.feature.properties.NUTS_ID]);
+      l.bindTooltip(tip, { sticky:true, direction:'top', opacity:0.97 });
+    });
+  }
+
+  // Reload municipality layer with new eval colours
+  if (S.level === 'lau' && S.country) {
+    removeMuniLayer();
+    await ensureActiveProviderColors();
+    muniLayer = await buildMuniLayerForCountry(S.country, resolveEvalMeta(evalMeta));
+    if (muniLayer) muniLayer.addTo(map);
+  } else if (S.subdivId) {
+    removeMuniLayer();
+    await ensureActiveProviderColors();
+    muniLayer = await buildMuniLayerForSubdiv(S.subdivId, resolveEvalMeta(evalMeta));
+    if (muniLayer) { muniLayer.addTo(map); subdivLayer?.bringToFront(); }
+  }
+
+  updateEvalTabs(evalMeta.id);
+  renderVariantControls(evalMeta);
+  renderLegend(resolveEvalMeta(evalMeta));
+  renderChangeStats();
+  updateInfoExtra();
+  showLoading(false);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STYLE HELPERS
+// ═══════════════════════════════════════════════════════════════
+function refreshCountryStyles(agg) {
+  countryLayer?.eachLayer(l => {
+    countryLayer.resetStyle(l);
+    l.setStyle(countryStyle(l.feature.properties, agg));
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INFO PANEL
+// ═══════════════════════════════════════════════════════════════
+function _setInfo(badge, title, sub, bodyHtml, pinned) {
+  document.getElementById('info-badge').textContent = badge;
+  document.getElementById('info-title').textContent = title;
+  document.getElementById('info-sub').textContent   = sub || '';
+  document.getElementById('info-body').innerHTML    = bodyHtml;
+  const panel = document.getElementById('info-panel');
+  panel.classList.add('visible');
+  panel.classList.toggle('pinned', pinned);
+}
+function _showInfo(badge, title, sub, body) {
+  if (S.infoPinned) return;
+  _setInfo(badge, title, sub, body, false);
+}
+function _pinInfo(badge, title, sub, body) {
+  S.infoPinned = true;
+  _setInfo(badge, title, sub, body, true);
+}
+function hideInfo() {
+  document.getElementById('info-panel').classList.remove('visible', 'pinned');
+  S.infoPinned = false;
+  if (S.pinnedMuniLayer) {
+    const gid = S.pinnedMuniLayer.feature?.properties.GISCO_ID;
+    S.pinnedMuniLayer.setStyle({ fillColor: muniColor(resolveEvalMeta(S.eval), muniLayer?._evalData?.[gid]),
+                                  fillOpacity:0.85, color:'#475569', weight:0.4, opacity:0.8 });
+    S.pinnedMuniLayer = null;
+  }
+}
+function unshowInfo() { if (!S.infoPinned) { hideInfo(); hideCountryDonut(); } }
+
+function selectedCountForValueField(row, valueField) {
+  const hosting = valueField.match(/^(.*)_pct_(eu|incountry|external)$/);
+  if (hosting) {
+    const [, prefix, kind] = hosting;
+    const total = row[`${prefix}_total`];
+    const count = kind === 'eu'
+      ? row[`${prefix}_positive`]
+      : kind === 'incountry'
+        ? row[`${prefix}_in_country`]
+        : row[`${prefix}_external`];
+    if (count !== undefined && total !== undefined) return { count, total };
+  }
+
+  const ipv6 = valueField.match(/^(web|mail|dns)_pct$/);
+  if (ipv6) {
+    const prefix = ipv6[1];
+    const count = row[`${prefix}_positive`];
+    const total = row[`${prefix}_total`];
+    if (count !== undefined && total !== undefined) return { count, total };
+  }
+
+  if (row.positive !== undefined && row.total !== undefined)
+    return { count: row.positive, total: row.total };
+  return null;
+}
+
+function buildAggInfoHtml(evalMeta, row, useSubdivFields = false, domainOverride = null) {
+  if (TL.compare) return buildChangeInfoHtml(evalMeta, row, useSubdivFields);
+  const ch  = evalMeta.choropleth;
+  const vf  = (useSubdivFields && ch.subdivValueField) ? ch.subdivValueField : ch.valueField;
+  const lbl = (useSubdivFields && ch.subdivLabel)      ? ch.subdivLabel      : ch.label;
+  const val = row[vf];
+  if (val === null || val === undefined)
+    return `<div class="info-row"><span class="lbl">No data</span></div>`;
+  const domain  = domainOverride ?? ch.domain ?? [0, 100];
+  const fillPct = domain[1] > domain[0]
+    ? Math.max(0, Math.min(100, (val - domain[0]) / (domain[1] - domain[0]) * 100))
+    : val;
+  const color = scaleColor(val, ch.colorScale, domain);
+  const label = fmtChoroplethLabel(lbl, row, vf);
+  let html = `
+    <div class="stat-block">
+      <div class="stat-header">
+        <span>${evalMeta.label}</span>
+        <span class="pct" style="font-size:16px">${label}</span>
+      </div>
+      <div class="stat-bar-track">
+        <div class="stat-bar-fill" style="width:${fillPct}%;background:${color}"></div>
+      </div>`;
+  const selectedCount = selectedCountForValueField(row, vf);
+  if (selectedCount)
+    html += `<div class="stat-counts">${selectedCount.count.toLocaleString()} of ${selectedCount.total.toLocaleString()} municipalities</div>`;
+  html += `</div>`;
+  return html;
+}
+
+function _countryInfoArgs(props, evalMeta, row) {
+  const cc = props.CNTR_CODE;
+  const name = `${countryFlag(cc)} ${countryName(cc)} (${CC_LABEL(cc)})`;
+  const sub  = props.has_data ? 'Click to explore regions' : 'Map display only — no evaluation data';
+  const body = (evalMeta && row)
+    ? buildAggInfoHtml(evalMeta, row)
+    : `<div class="info-row"><span class="lbl">No evaluation data available</span></div>`;
+  return ['Country', name, sub, body];
+}
+
+function _subdivInfoArgs(props, evalMeta, row) {
+  const name  = subdivDisplayName(props);
+  const badge = S.subdivLevel === 'nuts3' ? 'District' : 'Region';
+  const sub   = S.level === 'country' ? 'Click to load municipalities' : props.NUTS_ID;
+  const body  = (evalMeta && row)
+    ? buildAggInfoHtml(evalMeta, row, true, S.subdivDomain)
+      + `<div class="info-row" style="margin-top:6px"><span class="lbl">Code</span><span class="val">${props.NUTS_ID}</span></div>`
+    : `<div class="info-row"><span class="lbl">Click to load municipalities</span></div>`;
+  return [badge, name, sub, body];
+}
+
+function _muniInfoArgs(props, evalMeta, evalRow) {
+  const title = (props.LAU_NAME_EN && props.LAU_NAME_EN !== props.LAU_NAME)
+    ? `${props.LAU_NAME_EN} | ${props.LAU_NAME}`
+    : (props.LAU_NAME || '—');
+  const parts = [];
+  if (props.admin_entity_label) parts.push(props.admin_entity_label);
+  if (props.POP_2024) parts.push(`${fmtPop(props.POP_2024)} pop.`);
+  const sub = parts.join(' · ');
+  let body = '';
+  let metaRows = '';
+  function appendMetaRow(label, value) {
+    if (!value) return;
+    metaRows += `<div class="info-row"><span class="lbl">${label}</span><span class="val">${value}</span></div>`;
+  }
+  function resolvedDomainLabel(domain, source) {
+    if (!domain) return null;
+    return source === 'email_supplement'
+      ? `${domain} via email fallback`
+      : domain;
+  }
+  const source = S.evalVariants?.[evalMeta?.id]?.source ?? null;
+  const webResolved = evalRow?.web_eval_domain ?? evalRow?.domain ?? null;
+  const mailResolved = evalRow?.mail_domain ?? evalRow?.domain ?? null;
+  if (evalRow?.website) {
+    appendMetaRow('Website', `<a href="${evalRow.website}" target="_blank" rel="noopener">${evalRow.website}</a>`);
+  }
+  appendMetaRow('Web domain', resolvedDomainLabel(webResolved, evalRow?.web_domain_source));
+  appendMetaRow('Mail domain', resolvedDomainLabel(mailResolved, 'primary'));
+  if (props.area_m2) metaRows += `<div class="info-row"><span class="lbl">Area</span><span class="val">${fmtAreaM2(props.area_m2)}</span></div>`;
+  if (props.degurba) metaRows += `<div class="info-row"><span class="lbl">DEGURBA</span><span class="val">${props.degurba} · ${degurbaLabel(props.degurba)}</span></div>`;
+  const colorLabels = evalMeta?.municipality?.colorLabels ?? {};
+  const SPF_QUAL_LABELS = {
+    '-all': '✔ Strict (-all)',
+    '~all': '⚠ Softfail (~all)',
+    '+all': '✘ Open (+all)',
+    '?all': '⚠ Neutral (?all)',
+  };
+  function fmtMuniVal(raw, field) {
+    if (raw === null || raw === undefined) return '—';
+    if (field === 'spf_qualifier') return SPF_QUAL_LABELS[raw] ?? raw;
+    if (field === 'web_asn' && evalRow?._web_asn_raw) return `${evalRow._web_asn_raw} · ${raw}`;
+    return colorLabels[String(raw)] ?? String(raw);
+  }
+  if (TL.compare && evalMeta?.municipality) {
+    const field = evalMeta.municipality.valueField;
+    const change = municipalityChange(evalMeta, evalRow);
+    body += `<div class="info-row"><span class="lbl">${change.label}</span><span class="val" style="color:${change.colour}">${municipalityChangeValues(change)}</span></div>`;
+  }
+  if (evalMeta?.municipality?.tooltip) {
+    for (const t of evalMeta.municipality.tooltip) {
+      if (t.field === 'domain') continue;
+      if (t.field === 'web_asn' && source !== 'web') continue;
+      const val = evalRow?.[t.field] ?? props[t.field] ?? null;
+      const valueHtml = (t.type === 'url' && val)
+        ? `<a href="${val}" target="_blank" rel="noopener">${val}</a>`
+        : `<span class="val">${fmtMuniVal(val, t.field)}</span>`;
+      body += `<div class="info-row"><span class="lbl">${t.label}</span>${valueHtml}</div>`;
+    }
+  } else if (evalMeta) {
+    const val = evalRow?.[evalMeta.municipality?.valueField];
+    if (val !== undefined)
+      body = `<div class="info-row"><span class="lbl">${evalMeta.label}</span><span class="val">${fmtMuniVal(val)}</span></div>`;
+  }
+  if (!body) body = '<div class="info-row"><span class="lbl">No evaluation data</span></div>';
+  body += metaRows;
+  return ['Municipality', title, sub, body];
+}
+
+function showInfo_country(p, e, r)  { _showInfo(..._countryInfoArgs(p, e, r)); }
+function showInfo_subdiv(p, e, r)   { _showInfo(..._subdivInfoArgs(p, e, r)); }
+function showInfo_muni(p, e, r)     { _showInfo(..._muniInfoArgs(p, e, r)); }
+function pinInfo_muni(p, e, r)      { _pinInfo(..._muniInfoArgs(p, e, r)); }
+
+// ═══════════════════════════════════════════════════════════════
+// BREADCRUMB
+// ═══════════════════════════════════════════════════════════════
+function setBreadcrumb(cc, subdivId) {}
+
+// ═══════════════════════════════════════════════════════════════
+// LEGEND  (level-aware)
+// ═══════════════════════════════════════════════════════════════
+function renderLegend(evalMeta) {
+  const el = document.getElementById('legend');
+  if (!evalMeta) { el.innerHTML = ''; return; }
+  el.classList.toggle('closed', _legendUserClosed);
+  document.getElementById('legend-toggle').classList.toggle('visible', _legendUserClosed);
+
+  const ch     = evalMeta.choropleth;
+  const stops  = TL.compare ? CHANGE_SCALE : ch.colorScale;
+  const noData = ch.noDataColor || '#cbd5e1';
+  const grad   = stops.map(([v,c]) => `${c} ${v}%`).join(', ');
+
+  let html = `<div class="legend-head">
+    <div class="legend-title">${TL.compare ? 'Change · ' : ''}${evalMeta.label}</div>
+    <button class="legend-close" onclick="closeLegendPanel()" title="Close legend">×</button>
+  </div>`;
+
+  if (TL.compare && (S.level === 'world' || S.level === 'country')) {
+    html += `<div class="legend-gradient" style="background:linear-gradient(to right,${grad})"></div>`;
+    html += `<div class="legend-range"><span>−10 pp</span><span>0</span><span>+10 pp</span></div>`;
+  } else if (TL.compare) {
+    for (const kind of ['improved','worsened','within_eu','operator_changed','changed','gained','lost']) {
+      const style = MUNICIPALITY_CHANGE_STYLES[kind];
+      html += `<div class="legend-item"><span class="legend-dot" style="background:${style.colour}"></span>${style.label}</div>`;
+    }
+    html += `<div class="legend-item"><span class="legend-dot" style="background:transparent;border:1px solid #cbd5e1"></span>Unchanged</div>`;
+  } else if ((S.level === 'subdiv' || S.level === 'lau') && evalMeta._providerMode && S.country) {
+    // Provider mode municipality view — palette legend (clickable)
+    const src    = S.evalVariants?.[evalMeta.id]?.source ?? 'web';
+    const colors = S.providerColors[`${S.country}_${src}`] ?? {};
+    for (const [name, color] of Object.entries(colors)) {
+      const isSel = S.highlightedProvider === name;
+      html += `<div class="legend-item" style="cursor:pointer${isSel ? ';font-weight:600' : ''}"
+        onclick="selectProvider(${JSON.stringify(name)})">
+        <span class="legend-dot" style="background:${color}"></span>${name}</div>`;
+    }
+    html += `<div class="legend-item"><span class="legend-dot" style="background:#94a3b8"></span>Other</div>`;
+  } else if (S.level === 'subdiv' || S.level === 'lau') {
+    // Municipality view — categorical dot legend
+    const cm = evalMeta.municipality?.colorMap ?? {};
+    const cl = evalMeta.municipality?.colorLabels ?? {};
+    for (const [k, color] of Object.entries(cm)) {
+      if (k === 'null') continue;
+      html += `<div class="legend-item"><span class="legend-dot" style="background:${color}"></span>${cl[k] || k}</div>`;
+    }
+  } else {
+    // Country / subdiv-outline view — gradient scale
+    // At country level use the country field; at 'country' level with subdiv outlines use subdivValueField
+    const atSubdivOutline = S.level === 'country' && ch.subdivValueField;
+    const vf  = atSubdivOutline ? ch.subdivValueField : ch.valueField;
+    const lbl = atSubdivOutline ? ch.subdivLabel      : ch.label;
+    html += `<div class="legend-gradient" style="background:linear-gradient(to right,${grad})"></div>`;
+    html += `<div class="legend-range"><span>0%</span><span>100%</span></div>`;
+  }
+
+  html += `<div class="legend-nodata"><span class="legend-dot" style="background:${noData}"></span>No data</div>`;
+  el.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// NAVBAR TABS
+// ═══════════════════════════════════════════════════════════════
+function buildEvalTabs(evaluations) {
+  const el = document.getElementById('eval-tabs');
+  el.innerHTML = '';
+  const shortLabels = { providers: 'Prov.', hosting: 'Host', domain: 'Wiki' };
+  for (const meta of evaluations) {
+    const btn = document.createElement('button');
+    btn.className = 'eval-tab';
+    btn.dataset.id = meta.id;
+    btn.title = meta.label;
+    btn.innerHTML = `<span class="tab-icon">${meta.icon || ''}</span><span class="tab-label tab-full">${meta.label}</span><span class="tab-label tab-short">${shortLabels[meta.id] || meta.label}</span>`;
+    btn.onclick = () => selectEval(meta);
+    el.appendChild(btn);
+  }
+}
+function updateEvalTabs(activeId) {
+  document.querySelectorAll('.eval-tab').forEach(b => b.classList.toggle('active', b.dataset.id === activeId));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LOADING
+// ═══════════════════════════════════════════════════════════════
+function showLoading(on, msg) {
+  document.getElementById('loading').classList.toggle('show', on);
+  if (msg) document.getElementById('loading-msg').textContent = msg;
+}
+
+function toggleControls() {
+  const collapsed = document.body.classList.toggle('controls-collapsed');
+  document.getElementById('subnav-toggle').textContent = collapsed ? '›' : '‹';
+  setTimeout(() => map.invalidateSize(), 220);
+}
+
+let _legendUserClosed = false;
+
+function closeLegendPanel() {
+  _legendUserClosed = true;
+  document.getElementById('legend').classList.add('closed');
+  document.getElementById('legend-toggle').classList.add('visible');
+}
+
+function showLegendPanel() {
+  _legendUserClosed = false;
+  document.getElementById('legend').classList.remove('closed');
+  document.getElementById('legend-toggle').classList.remove('visible');
+}
+
+let _aboutLoaded = false;
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+function linkLabel(url) {
+  try {
+    const u = new URL(url);
+    return (u.hostname + u.pathname).replace(/\/$/, '');
+  } catch {
+    return url;
+  }
+}
+
+function inlineMarkdown(s) {
+  let html = escapeHtml(s).replace(/(https?:\/\/[^\s)]+)/g, url =>
+    `<a href="${url}" target="_blank" rel="noopener">${escapeHtml(linkLabel(url))}</a>`
+  );
+  html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  return html;
+}
+
+function renderMarkdown(md) {
+  const lines = md.split(/\r?\n/);
+  const out = [];
+  let para = [];
+  let list = null;
+  let code = false;
+  let codeLines = [];
+
+  function flushPara() {
+    if (!para.length) return;
+    out.push(`<p>${para.map(inlineMarkdown).join('<br>')}</p>`);
+    para = [];
+  }
+
+  function closeList() {
+    if (!list) return;
+    out.push(`</${list}>`);
+    list = null;
+  }
+
+  for (const raw of lines) {
+    const line = raw.replace(/\s+$/, '');
+    const trimmed = line.trim();
+
+    if (trimmed.startsWith('```')) {
+      if (code) {
+        out.push(`<pre><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`);
+        code = false;
+        codeLines = [];
+      } else {
+        flushPara();
+        closeList();
+        code = true;
+      }
+      continue;
+    }
+
+    if (code) {
+      codeLines.push(line);
+      continue;
+    }
+
+    if (!trimmed) {
+      flushPara();
+      closeList();
+      continue;
+    }
+
+    const heading = trimmed.match(/^(#{1,3})\s+(.*)$/);
+    if (heading) {
+      flushPara();
+      closeList();
+      const level = heading[1].length;
+      out.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`);
+      continue;
+    }
+
+    const ordered = trimmed.match(/^\d+\.\s+(.*)$/);
+    const unordered = trimmed.match(/^[-*]\s+(.*)$/);
+    if (ordered || unordered) {
+      flushPara();
+      const kind = ordered ? 'ol' : 'ul';
+      if (list !== kind) {
+        closeList();
+        list = kind;
+        out.push(`<${kind}>`);
+      }
+      out.push(`<li>${inlineMarkdown((ordered || unordered)[1])}</li>`);
+      continue;
+    }
+
+    para.push(trimmed);
+  }
+
+  flushPara();
+  closeList();
+  return out.join('');
+}
+
+async function showAboutModal() {
+  document.getElementById('about-modal').classList.add('visible');
+  if (_aboutLoaded) return;
+  const target = document.getElementById('about-content');
+  try {
+    const md = await fetchText('about.md');
+    target.innerHTML = renderMarkdown(md);
+    _aboutLoaded = true;
+  } catch (err) {
+    target.innerHTML = '<h1>About Municipalytics</h1><p>About content could not be loaded.</p>';
+  }
+}
+
+function hideAboutModal(event) {
+  if (event && event.target.id !== 'about-modal') return;
+  document.getElementById('about-modal').classList.remove('visible');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    hideAboutModal();
+    hideDonutPanel();
+  }
+});
+
+// ═══════════════════════════════════════════════════════════════
+// ORG DONUT CHART (Apache ECharts)
+// ═══════════════════════════════════════════════════════════════
+let _donutChart   = null;
+let _donutCC        = null;
+let _donutRegionId  = null;  // NUTS2/NUTS3 id when donut is showing region-level data
+let _donutSticky    = false;  // true after clicking a country — hover won't override
+let _donutOrgs      = null;  // cached provider donut data
+let _donutUserClosed = false;
+const _countryEvalCache = {};  // evalId → country.json data
+
+let _donutOrgsRaw = null;
+let _donutOrgsDate = null;
+const _countryEvalRaw = {};
+const _countryEvalDate = {};
+
+async function loadDnsOrgs() {
+  if (!_donutOrgsRaw) {
+    try { _donutOrgsRaw = await fetchJSON(BASE + 'dns_orgs_top10.json'); }
+    catch { _donutOrgsRaw = {}; }
+  }
+  if (!_donutOrgs || _donutOrgsDate !== TL.current) {
+    _donutOrgs = resolveTile(_donutOrgsRaw);
+    _donutOrgsDate = TL.current;
+  }
+  return _donutOrgs;
+}
+
+async function loadCountryEval(evalId) {
+  if (!(evalId in _countryEvalRaw)) {
+    try { _countryEvalRaw[evalId] = await fetchJSON(`${EVALS}${evalId}/country.json`); }
+    catch { _countryEvalRaw[evalId] = {}; }
+  }
+  if (!_countryEvalCache[evalId] || _countryEvalDate[evalId] !== TL.current) {
+    _countryEvalCache[evalId] = resolveTile(_countryEvalRaw[evalId]);
+    _countryEvalDate[evalId] = TL.current;
+  }
+  return _countryEvalCache[evalId];
+}
+// Show the org donut for a country (world-level hover only)
+async function showCountryDonut(cc) {
+  if (TL.compare) return;
+  if (S.level !== 'world') return;  // at country/subdiv level, updateInfoExtra handles the panel
+  if (_donutSticky) return;  // a country was clicked — hover shouldn't override
+  if (_donutUserClosed) return;
+  const evalId = S.eval?.id;
+  if (!['ipv6','hosting','providers'].includes(evalId)) {
+    document.getElementById('org-donut-wrap').classList.remove('visible');
+    return;
+  }
+  _donutCC = cc;
+  _donutRegionId = null;
+  await _loadDonutData(evalId, cc);
+  const wrap = document.getElementById('org-donut-wrap');
+  if (!_hasDonutData(evalId, cc, null)) { wrap.classList.remove('visible'); return; }
+  wrap.classList.add('visible');
+  renderDonut(cc, null);
+}
+
+function hideCountryDonut() {
+  if (S.level !== 'world') return;  // persistent panels not hidden by mouseout
+  if (_donutSticky) return;  // don't hide if sticky
+  document.getElementById('org-donut-wrap').classList.remove('visible');
+  _donutCC = null;
+  _donutRegionId = null;
+}
+
+function hideDonutPanel() {
+  const wrap = document.getElementById('org-donut-wrap');
+  wrap.classList.remove('visible');
+  _donutUserClosed = true;
+  _donutCC = null;
+  _donutRegionId = null;
+}
+
+function _donutTitle() {
+  const evalId = S.eval?.id;
+  const src = S.evalVariants?.[S.eval?.id]?.source ?? 'web';
+  const srcLabel = src === 'web' ? 'Web' : src === 'mail' ? 'Mail' : 'DNS';
+  const cc = _donutCC;
+
+  let locationStr;
+  if (_donutRegionId) {
+    const geoKey = `${S.subdivLevel}.geojson`;
+    const feat = S.geoCache[geoKey]?.features?.find(f => f.properties.NUTS_ID === _donutRegionId);
+    const regionName = feat?.properties.NAME_LATN || feat?.properties.NAME || _donutRegionId;
+    locationStr = `${countryFlag(cc)} ${regionName} — `;
+  } else {
+    locationStr = cc ? `${countryFlag(cc)} ${countryName(cc)} — ` : '';
+  }
+
+  if (evalId === 'ipv6')    return `${locationStr}IPv6 · ${srcLabel}`;
+  if (evalId === 'hosting') {
+    const metric = S.evalVariants?.[evalId]?.metric ?? 'loc';
+    const proto  = S.evalVariants?.[evalId]?.protocol ?? 'any';
+    const metricLabel = metric === 'loc' ? 'Data location' : 'Organisation';
+    const protoLabel  = src === 'mail' ? (proto === 'mx' ? ' Inbound' : proto === 'spf' ? ' Outbound' : '') : '';
+    return `${locationStr}Hosting · ${srcLabel}${protoLabel} · ${metricLabel}`;
+  }
+  return `${locationStr}Providers · ${srcLabel}`;
+}
+
+async function _loadDonutData(evalId, cc) {
+  if (evalId === 'providers') {
+    await loadDnsOrgs();
+    const src = S.evalVariants?.[S.eval?.id]?.source ?? 'web';
+    await buildProviderColors(cc, src);
+  } else {
+    await loadCountryEval(evalId);
+  }
+}
+
+function _hasDonutData(evalId, cc, regionId) {
+  if (evalId === 'providers') return !!_donutOrgs?.[cc];
+  if (regionId && (evalId === 'hosting' || evalId === 'ipv6'))
+    return !!(S.evalCache[evalId]?.[S.subdivLevel]?.[regionId]);
+  return !!_countryEvalCache[evalId]?.[cc];
+}
+
+// Update the extra panel based on current map level
+async function updateInfoExtra() {
+  const wrap   = document.getElementById('org-donut-wrap');
+  if (TL.compare) { wrap.classList.remove('visible'); return; }
+  const evalId = S.eval?.id;
+  if (_donutUserClosed) {
+    wrap.classList.remove('visible');
+    return;
+  }
+
+  const showDonut = ['ipv6','hosting','providers'].includes(evalId);
+
+  // Show donut at subdiv/lau level for providers, and for ipv6/hosting when country known
+  const atDeep = S.level === 'subdiv' || S.level === 'lau';
+  if (showDonut && atDeep && S.country) {
+    // At subdiv level with a region selected: show region-level data for hosting/ipv6
+    const regionId = (S.level === 'subdiv' && S.subdivId) ? S.subdivId : null;
+    await _loadDonutData(evalId, S.country);
+    if (!_hasDonutData(evalId, S.country, regionId)) { wrap.classList.remove('visible'); _donutCC = null; _donutRegionId = null; return; }
+    _donutCC = S.country;
+    _donutRegionId = regionId;
+    wrap.classList.add('visible');
+    renderDonut(S.country, regionId);
+    return;
+  }
+
+  if (showDonut && S.country && S.level === 'country') {
+    await _loadDonutData(evalId, S.country);
+    if (!_hasDonutData(evalId, S.country, null)) { wrap.classList.remove('visible'); _donutCC = null; _donutRegionId = null; return; }
+    _donutCC = S.country;
+    _donutRegionId = null;
+    wrap.classList.add('visible');
+    renderDonut(S.country, null);
+    return;
+  }
+
+  // All other cases: hide extra panel
+  wrap.classList.remove('visible');
+  _donutCC = null;
+  _donutRegionId = null;
+}
+
+function renderDonut(cc, regionId) {
+  const evalId = S.eval?.id;
+  const el     = document.getElementById('org-donut');
+  if (!_donutChart) _donutChart = echarts.init(el, null, { renderer: 'svg' });
+
+  document.getElementById('org-extra-title').textContent = _donutTitle();
+
+  let seriesData, clickable = false;
+
+  if (evalId === 'ipv6') {
+    // ── IPv6: 2-segment ──────────────────────────────────────────
+    const src  = S.evalVariants?.[evalId]?.source ?? 'web';
+    const row  = regionId
+      ? (S.evalCache['ipv6']?.[S.subdivLevel]?.[regionId] ?? {})
+      : (_countryEvalCache['ipv6']?.[cc] ?? {});
+    const pos  = row[`${src}_positive`] ?? 0;
+    const tot  = row[`${src}_total`]    ?? 0;
+    const neg  = tot - pos;
+    seriesData = [
+      { name: 'IPv6 ready',  value: pos, itemStyle: { color: '#16a34a' } },
+      { name: 'IPv4 only',   value: neg, itemStyle: { color: '#dc2626' } },
+    ].filter(d => d.value > 0);
+
+  } else if (evalId === 'hosting') {
+    // ── Hosting: 3-segment ───────────────────────────────────────
+    const re     = resolveEvalMeta(S.eval);
+    const vf     = re?.choropleth?.valueField ?? '';          // e.g. "web_loc_pct_eu"
+    const prefix = vf.replace(/_pct_(eu|incountry|external)$/, '');  // e.g. "web_loc"
+    const row    = regionId
+      ? (S.evalCache['hosting']?.[S.subdivLevel]?.[regionId] ?? {})
+      : (_countryEvalCache['hosting']?.[cc] ?? {});
+    const inc    = row[`${prefix}_in_country`] ?? 0;
+    const eu     = row[`${prefix}_eu`]         ?? 0;
+    const ext    = row[`${prefix}_external`]   ?? 0;
+    seriesData = [
+      { name: 'Own country',      value: inc, itemStyle: { color: '#16a34a' } },
+      { name: 'EU / EEA',         value: eu,  itemStyle: { color: '#60a5fa' } },
+      { name: 'Outside EU / EEA', value: ext, itemStyle: { color: '#dc2626' } },
+    ].filter(d => d.value > 0);
+
+  } else {
+    // ── Providers: top-10 ASN ────────────────────────────────────
+    const orgs = _donutOrgs?.[cc];
+    if (!orgs) return;
+    const src      = S.evalVariants?.[evalId]?.source ?? 'web';
+    const data     = orgs[src] ?? [];
+    const paletteMap = S.providerColors[`${cc}_${src}`] ?? {};
+    seriesData = data.map((d, i) => ({
+      name: d.name || d.asn,
+      value: d.count,
+      cc: d.cc ?? null,
+      itemStyle: {
+        color: paletteMap[d.name] ?? (d.asn === 'other' ? '#94a3b8' : PROVIDER_PALETTE[i % PROVIDER_PALETTE.length]),
+      },
+    }));
+    clickable = true;
+  }
+
+  _donutChart.setOption({
+    tooltip: { show: false },
+    legend:  { show: false },
+    series: [{
+      type: 'pie',
+      radius: ['40%', '68%'],
+      center: ['50%', '50%'],
+      data: seriesData,
+      label: { show: false },
+      labelLine: { show: false },
+      emphasis: { itemStyle: { shadowBlur: 6, shadowOffsetX: 0, shadowColor: 'rgba(0,0,0,0.3)' } },
+    }],
+  }, true);
+
+  const legendEl = document.getElementById('donut-legend');
+  if (legendEl) {
+    legendEl.innerHTML = seriesData.map(d => {
+      const isSel = clickable && S.highlightedProvider === d.name;
+      const pct   = seriesData.reduce((s, x) => s + x.value, 0);
+      const pctStr = pct ? ` (${Math.round(d.value / pct * 100)}%)` : '';
+      return `<div class="donut-legend-item${isSel ? ' selected' : ''}"
+        ${clickable ? `onclick="selectProvider(${JSON.stringify(d.name)})"` : ''}
+        title="${d.name} — ${d.value}${pctStr}">
+        <span class="donut-legend-dot" style="background:${d.itemStyle.color}"></span>
+        <span class="donut-legend-name">${d.name}${d.cc ? ' ' + toFlagEmoji(d.cc) : ''}</span>
+        <span class="donut-legend-count">${d.value}${pctStr}</span>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PROVIDER SELECTION
+// ═══════════════════════════════════════════════════════════════
+function selectProvider(name) {
+  if (S.highlightedProvider === name) {
+    S.highlightedProvider = null;
+  } else {
+    S.highlightedProvider = name;
+  }
+  // Recolor municipalities
+  if (muniLayer?._evalData) {
+    const re = resolveEvalMeta(S.eval);
+    muniLayer.eachLayer(l => {
+      const gid = l.feature?.properties.GISCO_ID;
+      l.setStyle({ fillColor: muniColor(re, muniLayer._evalData[gid]),
+                   fillOpacity: 0.85, color: '#475569', weight: 0.4, opacity: 0.8 });
+    });
+  }
+  // Re-render legend to update selection
+  if (_donutCC) renderDonut(_donutCC, _donutRegionId);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+async function initTimeline() {
+  try {
+    const timeline = await fetchJSON(BASE + 'timeline.json');
+    TL.dates = Array.isArray(timeline) ? timeline : [];
+  } catch { TL.dates = []; }
+  try { TL.changeStats = await fetchJSON(BASE + 'change_stats.json'); }
+  catch { TL.changeStats = null; }
+  if (!TL.dates.length) return;
+  const newest = TL.dates.length - 1;
+  TL.current = TL.requested = TL.dates[newest].date;
+  const slider = document.getElementById('timeline-slider');
+  slider.max = newest;
+  slider.value = newest;
+  document.getElementById('timeline-label').textContent = TL.dates[newest].label;
+  if (TL.dates.length > 1) document.getElementById('timeline-bar').style.display = 'flex';
+  updateTimelineControls();
+}
+
+function requestDateChange(index) {
+  const entry = TL.dates[index];
+  if (!entry) return;
+  TL.compare = false;
+  TL.statsOpen = false;
+  TL.requested = entry.date;
+  TL.version++;
+  updateTimelineControls();
+  applyRequestedDate();
+}
+
+function toggleComparison() {
+  if (TL.dates.length < 2) return;
+  TL.compare = !TL.compare;
+  TL.statsOpen = TL.compare;
+  if (TL.compare) {
+    if (S.eval?.id === 'providers') {
+      TL.providerReportTech = S.evalVariants?.providers?.source ?? 'web';
+      TL.providerReportIndex = 0;
+    }
+    const newest = TL.dates.length - 1;
+    TL.requested = TL.dates[newest].date;
+    document.getElementById('timeline-slider').value = newest;
+  }
+  TL.version++;
+  updateTimelineControls();
+  applyRequestedDate();
+}
+
+function updateTimelineControls() {
+  if (!TL.dates.length) return;
+  const button = document.getElementById('timeline-compare');
+  const slider = document.getElementById('timeline-slider');
+  button.style.background = TL.compare ? '#154194' : '#fff';
+  button.style.color = TL.compare ? '#fff' : '#154194';
+  slider.disabled = TL.compare;
+  if (TL.compare) {
+    document.getElementById('timeline-label').textContent = `${TL.dates[0].label} → ${TL.dates.at(-1).label}`;
+  } else {
+    const selected = TL.dates.find(entry => entry.date === TL.requested) ?? TL.dates.at(-1);
+    document.getElementById('timeline-label').textContent = selected.label;
+  }
+  renderChangeStats();
+}
+
+async function applyRequestedDate() {
+  if (TL.changing || !TL.requested) return;
+  TL.changing = true;
+  try {
+    while (TL.requested !== TL.current || TL.renderedVersion !== TL.version) {
+      TL.current = TL.requested;
+      const renderingVersion = TL.version;
+      S.providerColors = {};
+      _donutOrgs = null;
+      _donutOrgsDate = null;
+      if (S.eval) await selectEval(S.eval);
+      TL.renderedVersion = renderingVersion;
+    }
+  } finally {
+    TL.changing = false;
+    if (TL.requested !== TL.current || TL.renderedVersion !== TL.version) applyRequestedDate();
+  }
+}
+
+(async function init() {
+  showLoading(true, 'Initialising…');
+  loadVariantPrefs();
+  try {
+    await initTimeline();
+    const evaluations = await fetchJSON(`${EVALS}index.json`);
+    buildEvalTabs(evaluations);
+    countryLayer = await buildCountryLayer(null);
+    countryLayer.addTo(map);
+    if (evaluations.length > 0) await selectEval(evaluations[0]);
+  } catch (err) {
+    console.error('Init error:', err);
+    document.getElementById('loading-msg').textContent = `Error: ${err.message}`;
+    return;
+  }
+  showLoading(false);
+})();
+</script>
+</body>
+</html>
